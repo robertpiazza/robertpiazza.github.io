@@ -2,11 +2,11 @@
 layout: post
 title: "How networks work, from the wire up"
 date: 2026-10-23
-categories: artifacts
+categories: projects
 description: "Six short parts that start with a voltage on a cable and build up to a web page loading."
 ---
 
-<p><a href="/artifacts/how-networks-work/app/"><img src="/assets/images/artifacts/how-networks-work.png" alt="Screenshot of How networks work, from the wire up" style="max-width:100%;height:auto;border:1px solid #ddd"></a></p>
+<p><a href="/projects/how-networks-work/app/"><img src="/assets/images/projects/how-networks-work.png" alt="Screenshot of How networks work, from the wire up" style="max-width:100%;height:auto;border:1px solid #ddd"></a></p>
 
 This is a set of illustrated lessons on how computers talk to each other. I put it together on October 23, 2026. It starts with the physical signal, a voltage, a light or a radio wave changing over time, and adds one rule at a time until a web page loads.
 
@@ -16,6 +16,6 @@ I like that it begins with something you can picture. The first diagram shows th
 
 To use it, read from the top, or open the contents list and jump to the part you want. Each lesson has its own diagrams, and a colored legend shows which layer you are looking at: physical, link, internet, transport, application data or security.
 
-[Open the lessons](/artifacts/how-networks-work/app/).
+[Open the lessons](/projects/how-networks-work/app/).
 
-<p><a href="/artifacts/">&larr; All artifacts</a></p>
+<p><a href="/projects/">&larr; All projects</a></p>

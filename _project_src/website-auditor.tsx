@@ -210,7 +210,7 @@ export default function WebsiteAuditor() {
     if (!url.trim()) { setError("Please enter a website URL."); return; }
     setError("");
     setReport("");
-    // Standalone build: the original sent this prompt to Claude's API with web search.
+    // Standalone build: the original sent this prompt to an AI API with web search.
     // Here we assemble the same prompt so it can be pasted into any AI assistant that can browse the web.
     const userMessage = `Please audit this website: ${url.trim()}${context.trim() ? `\n\nAdditional context about the business: ${context.trim()}` : ""}`;
     setPrompt(`${AUDIT_SYSTEM_PROMPT}\n\n---\n\n${userMessage}`);
@@ -440,7 +440,7 @@ export default function WebsiteAuditor() {
           </div>
 
           <p className="body-text" style={{ color: "#a09a8e", fontSize: 13, lineHeight: 1.6, margin: "18px 0 0" }}>
-            This page can't run the audit by itself. The original ran inside Claude, with live web search. Instead, it builds the full audit prompt for the URL you enter. Paste it into an AI assistant that can browse the web to get the report.
+            This page builds the full audit prompt for the URL you enter. It doesn't run the audit itself. Copy the prompt into an AI assistant that can browse the web to get the report.
           </p>
 
           {prompt && (

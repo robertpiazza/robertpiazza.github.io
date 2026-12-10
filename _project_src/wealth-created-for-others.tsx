@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-// Standalone build: the AI-powered "Update live" feature (updateOne/updateTop, which called Claude's API) was removed; its buttons are disabled.
+// Standalone build: the AI-powered "Update live" feature (updateOne/updateTop, which called an AI API) was removed; its buttons are disabled.
 
 // ---------------------------------------------------------------------------
 // "Wealth created for everyone else"

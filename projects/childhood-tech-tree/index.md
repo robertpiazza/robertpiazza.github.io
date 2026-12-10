@@ -2,11 +2,11 @@
 layout: post
 title: "Childhood Milestone Tech Tree"
 date: 2026-02-17
-categories: artifacts
+categories: projects
 description: "An interactive skill tree of 52 childhood milestones in five areas, with prerequisite lines and a progress bar."
 ---
 
-<p><a href="/artifacts/childhood-tech-tree/app/"><img src="/assets/images/artifacts/childhood-tech-tree.png" alt="Screenshot of Childhood Milestone Tech Tree" style="max-width:100%;height:auto;border:1px solid #ddd"></a></p>
+<p><a href="/projects/childhood-tech-tree/app/"><img src="/assets/images/projects/childhood-tech-tree.png" alt="Screenshot of Childhood Milestone Tech Tree" style="max-width:100%;height:auto;border:1px solid #ddd"></a></p>
 
 The Childhood Milestone Tech Tree lays out 52 developmental milestones the way a video game lays out a skill tree. I made it on February 17, 2026. There are five columns: physical motor, language, cognitive, social and emotional, and academic. Inside each column the milestones are grouped by age, from 0 to 1 year up to 9 to 12 years.
 
@@ -16,6 +16,6 @@ To use it, click a milestone to mark it complete. The path behind it lights up g
 
 The page saves your checkmarks in your browser, so they are still there when you come back on the same device. Nothing is sent anywhere.
 
-[Open the tech tree](/artifacts/childhood-tech-tree/app/).
+[Open the tech tree](/projects/childhood-tech-tree/app/).
 
-<p><a href="/artifacts/">&larr; All artifacts</a></p>
+<p><a href="/projects/">&larr; All projects</a></p>
