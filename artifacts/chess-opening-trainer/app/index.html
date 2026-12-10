@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chess Opening Trainer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --felt: #1a2e1a;
+    --felt-mid: #223322;
+    --ivory: #f5f0e8;
+    --ivory-dim: #d8d0c0;
+    --gold: #c9a84c;
+    --gold-dim: #8a6d30;
+    --light-sq: #f0d9b5;
+    --dark-sq: #b58863;
+    --highlight: #aad751;
+    --highlight-dark: #7ec141;
+    --move-from: rgba(255, 230, 0, 0.5);
+    --move-to: rgba(255, 230, 0, 0.3);
+    --text-main: #f5f0e8;
+    --text-dim: #a89878;
+    --border: #3a4e3a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--felt);
+    color: var(--text-main);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    background: var(--felt-mid);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+  }
+
+  header .subtitle {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    gap: 0;
+    min-height: calc(100vh - 60px);
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background: var(--felt-mid);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 0 16px 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+
+  .sidebar-label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 12px 16px 6px;
+    display: block;
+  }
+
+  .opening-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 10px 16px;
+    color: var(--ivory-dim);
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+    border-radius: 0;
+    transition: background 0.15s, color 0.15s;
+    line-height: 1.3;
+  }
+
+  .opening-btn:hover {
+    background: rgba(201,168,76,0.08);
+    color: var(--ivory);
+  }
+
+  .opening-btn.active {
+    background: rgba(201,168,76,0.15);
+    color: var(--gold);
+    border-left: 3px solid var(--gold);
+    padding-left: 13px;
+  }
+
+  .opening-btn .tag {
+    display: inline-block;
+    font-size: 0.6rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  .tag.white { background: #e8e0d0; color: #1a1a1a; }
+  .tag.black { background: #3a3030; color: #c0b090; border: 1px solid #5a4040; }
+
+  .opening-btn .opening-name { display: block; margin-top: 3px; font-weight: 500; }
+  .opening-btn .opening-sub { display: block; font-size: 0.72rem; color: var(--text-dim); }
+
+  /* ── MAIN BOARD AREA ── */
+  .main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 20px;
+    gap: 16px;
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .mode-tab {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 9px;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+    letter-spacing: 0.03em;
+  }
+
+  .mode-tab:not(:last-child) { border-right: 1px solid var(--border); }
+  .mode-tab:hover { background: rgba(255,255,255,0.05); color: var(--ivory); }
+  .mode-tab.active { background: rgba(201,168,76,0.2); color: var(--gold); }
+
+  /* ── BOARD ── */
+  .board-wrap {
+    position: relative;
+    width: 480px;
+    height: 480px;
+    flex-shrink: 0;
+  }
+
+  #chessboard {
+    width: 480px;
+    height: 480px;
+    display: grid;
+    grid-template-columns: repeat(8, 60px);
+    grid-template-rows: repeat(8, 60px);
+    border: 3px solid var(--gold-dim);
+    border-radius: 2px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    cursor: default;
+    user-select: none;
+  }
+
+  .sq {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 42px;
+    line-height: 1;
+    transition: background 0.1s;
+  }
+
+  .sq.light { background: var(--light-sq); }
+  .sq.dark  { background: var(--dark-sq); }
+  .sq.from  { background: var(--move-from) !important; }
+  .sq.to    { background: var(--move-to) !important; }
+  .sq.last-from { box-shadow: inset 0 0 0 60px rgba(255,215,0,0.3); }
+  .sq.last-to   { box-shadow: inset 0 0 0 60px rgba(255,215,0,0.2); }
+
+  .sq .coord-file {
+    position: absolute; bottom: 1px; right: 3px;
+    font-size: 0.55rem; font-family: 'JetBrains Mono', monospace;
+    opacity: 0.5; font-weight: 600;
+  }
+  .sq .coord-rank {
+    position: absolute; top: 1px; left: 3px;
+    font-size: 0.55rem; font-family: 'JetBrains Mono', monospace;
+    opacity: 0.5; font-weight: 600;
+  }
+
+  .piece { cursor: pointer; transition: transform 0.05s; z-index: 1; }
+  .piece:hover { transform: scale(1.08); }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .ctrl-btn {
+    background: var(--felt-mid);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 9px 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .ctrl-btn:hover { background: rgba(201,168,76,0.12); border-color: var(--gold-dim); }
+  .ctrl-btn.primary { background: rgba(201,168,76,0.2); border-color: var(--gold); color: var(--gold); }
+  .ctrl-btn.primary:hover { background: rgba(201,168,76,0.35); }
+  .ctrl-btn:disabled { opacity: 0.3; cursor: default; }
+
+  .step-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  /* ── STATUS / FEEDBACK ── */
+  .status-bar {
+    width: 100%;
+    max-width: 480px;
+    min-height: 48px;
+    background: var(--felt-mid);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 16px;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: var(--text-dim);
+  }
+
+  .status-bar.correct { border-color: var(--highlight); color: var(--highlight); }
+  .status-bar.wrong   { border-color: #e05050; color: #e08080; }
+  .status-bar.info    { border-color: var(--gold-dim); color: var(--gold); }
+
+  /* ── RIGHT PANEL ── */
+  .panel {
+    border-left: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+    background: var(--felt-mid);
+  }
+
+  .panel h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+
+  .panel .eco {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+
+  .panel .about {
+    font-size: 0.82rem;
+    color: var(--ivory-dim);
+    line-height: 1.65;
+    margin-bottom: 18px;
+  }
+
+  .idea-title {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 8px;
+  }
+
+  .idea-list { list-style: none; margin-bottom: 18px; }
+  .idea-list li {
+    font-size: 0.8rem;
+    color: var(--ivory-dim);
+    padding: 4px 0 4px 14px;
+    border-left: 2px solid var(--gold-dim);
+    margin-bottom: 5px;
+    line-height: 1.4;
+  }
+
+  .move-list-title {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 8px;
+  }
+
+  .move-list {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--ivory-dim);
+    line-height: 1.8;
+  }
+
+  .move-list .move-pair { display: inline; }
+  .move-list .mn { color: var(--text-dim); margin-right: 3px; }
+  .move-list .mv {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 3px;
+    margin-right: 4px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .move-list .mv:hover { background: rgba(201,168,76,0.15); color: var(--gold); }
+  .move-list .mv.played { background: rgba(201,168,76,0.2); color: var(--gold); }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+  .quiz-progress {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 8px;
+  }
+
+  .score-badge {
+    display: inline-block;
+    background: rgba(201,168,76,0.15);
+    border: 1px solid var(--gold-dim);
+    color: var(--gold);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-left: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>♟ Opening Trainer</h1>
+  <span class="subtitle">learn · drill · master</span>
+</header>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <span class="sidebar-label">Playing White</span>
+    <div class="sidebar-section">
+      <button class="opening-btn active" onclick="selectOpening('italian')" id="btn-italian">
+        <span class="tag white">W</span>
+        <span class="opening-name">Italian Game</span>
+        <span class="opening-sub">1.e4 e5 2.Nf3 Nc6 3.Bc4</span>
+      </button>
+      <button class="opening-btn" onclick="selectOpening('queens-gambit')" id="btn-queens-gambit">
+        <span class="tag white">W</span>
+        <span class="opening-name">Queen's Gambit</span>
+        <span class="opening-sub">1.d4 d5 2.c4</span>
+      </button>
+    </div>
+
+    <span class="sidebar-label">Playing Black</span>
+    <div class="sidebar-section">
+      <button class="opening-btn" onclick="selectOpening('sicilian')" id="btn-sicilian">
+        <span class="tag black">B</span>
+        <span class="opening-name">Sicilian Defense</span>
+        <span class="opening-sub">1.e4 c5</span>
+      </button>
+      <button class="opening-btn" onclick="selectOpening('kings-indian')" id="btn-kings-indian">
+        <span class="tag black">B</span>
+        <span class="opening-name">King's Indian Defense</span>
+        <span class="opening-sub">1.d4 Nf6 2.c4 g6</span>
+      </button>
+    </div>
+
+    <span class="sidebar-label">Tips</span>
+    <div style="padding: 0 16px; font-size: 0.75rem; color: var(--text-dim); line-height: 1.6;">
+      Study mode walks through the line with explanations. Quiz mode tests your recall — play the right move from memory.
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tab-study" onclick="setMode('study')">📖 Study</button>
+      <button class="mode-tab" id="tab-quiz" onclick="setMode('quiz')">🎯 Quiz</button>
+      <button class="mode-tab" id="tab-free" onclick="setMode('free')">♟ Free Play</button>
+    </div>
+
+    <div class="board-wrap">
+      <div id="chessboard"></div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl-btn" id="btn-prev" onclick="stepBack()">◀ Back</button>
+      <button class="ctrl-btn primary" id="btn-next" onclick="stepForward()">Next ▶</button>
+      <button class="ctrl-btn" onclick="resetBoard()">↺ Reset</button>
+      <span class="step-counter" id="step-counter">0 / 0</span>
+    </div>
+
+    <div class="status-bar" id="status-bar">
+      Select an opening from the sidebar, then step through with Next or switch to Quiz mode.
+    </div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="panel" id="panel">
+    <!-- filled by JS -->
+  </aside>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// PIECE UNICODE
+// ─────────────────────────────────────────────
+const PIECES = {
+  wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+  bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟'
+};
+
+// ─────────────────────────────────────────────
+// OPENING DATABASE
+// ─────────────────────────────────────────────
+const OPENINGS = {
+
+  italian: {
+    name: 'Italian Game',
+    eco: 'C50–C54',
+    side: 'white',
+    about: 'One of the oldest openings, dating to the 16th century. White develops quickly, occupies the center, and targets f7 with the bishop on c4. The resulting positions are rich with tactical and positional ideas.',
+    ideas: [
+      'Control the center with pawns on e4 (and d3 or d4 later)',
+      'Develop knights before bishops — Nf3 and Nc3',
+      'Place the bishop on c4 eyeing the f7 weakness',
+      'Castle kingside for safety, then expand',
+      'In the Giuoco Piano: play d3 → d4 to open the center'
+    ],
+    moves: [
+      { san: 'e4',  note: 'The most popular first move — stake the center immediately.' },
+      { san: 'e5',  note: "Black mirrors with symmetry, claiming equal central space. (Computer move; we're playing from White's perspective.)" },
+      { san: 'Nf3', note: 'Knight to f3 attacks the e5 pawn and develops a piece. Knights before bishops!' },
+      { san: 'Nc6', note: "Black defends e5 with the knight. Natural and strong." },
+      { san: 'Bc4', note: 'The Italian! The bishop eyes f7, the most vulnerable square in Black\'s camp.' },
+      { san: 'Bc5', note: "Black's most ambitious reply — the Giuoco Piano (quiet game)." },
+      { san: 'c3',  note: 'Preparing d4 to strike the center. A solid, classical plan.' },
+      { san: 'Nf6', note: "Black develops and attacks e4 — the Two Knights variation is also possible here." },
+      { san: 'd4',  note: 'The pawn center strike — White opens up the game with an advantage in development.' },
+      { san: 'exd4',note: 'Black captures, opening the e-file.' },
+      { san: 'cxd4',note: "White recaptures — now the c4 bishop has a strong diagonal and White has a mobile center." },
+      { san: 'Bb4+',note: "Black pins the knight — this is the start of the main Italian middlegame." }
+    ],
+    startFen: 'start',
+  },
+
+  'queens-gambit': {
+    name: "Queen's Gambit",
+    eco: 'D06–D69',
+    side: 'white',
+    about: "White offers a pawn on c4 to gain central control. It's not a true sacrifice — if Black takes, White gets excellent development and usually wins the pawn back. One of the most respected and enduring openings at all levels.",
+    ideas: [
+      'Open with 1.d4 — control the center with the d-pawn',
+      'Play 2.c4 — offer a gambit to open the c-file and gain space',
+      'Develop with Nc3 and Nf3, then fianchetto or place the bishop on f4/g5',
+      'If Black accepts (QGA): play e3, recapture the pawn, dominate the center',
+      'If Black declines (QGD): use c4 to pressure d5 all game'
+    ],
+    moves: [
+      { san: 'd4',  note: "White opens with the d-pawn — a solid, strategic approach that avoids many sharp tactical lines." },
+      { san: 'd5',  note: "Black stakes the center symmetrically." },
+      { san: 'c4',  note: "The Queen's Gambit! White offers the c-pawn to gain control of the center." },
+      { san: 'e6',  note: "Black declines — the Queen's Gambit Declined (QGD). Solid and classical." },
+      { san: 'Nc3', note: "White develops the knight, increasing pressure on d5." },
+      { san: 'Nf6', note: "Black develops, supports d5, and prepares to castle." },
+      { san: 'Bg5', note: "White pins the f6 knight — a key move in the Classical Variation." },
+      { san: 'Be7', note: "Black unpins and prepares kingside castling." },
+      { san: 'e3',  note: "White solidifies the center and prepares to develop the bishop." },
+      { san: 'O-O', note: "Black castles to safety." },
+      { san: 'Nf3', note: "White completes development. A harmonious, powerful position." },
+      { san: 'b6',  note: "Black prepares to fianchetto the bishop — aiming for queenside counterplay." }
+    ],
+    startFen: 'start',
+  },
+
+  sicilian: {
+    name: 'Sicilian Defense',
+    eco: 'B20–B99',
+    side: 'black',
+    about: "The most popular response to 1.e4 at all levels. Black fights for the center asymmetrically with 1...c5, creating imbalanced positions where Black can play for a win. It leads to the sharpest, most complex games in chess.",
+    ideas: [
+      'With c5, Black challenges d4 without giving White a symmetric center',
+      'The c-file becomes a key asset — use it for queenside counterplay',
+      'Black typically aims for ...d5 or ...d6 + ...e5 breaks',
+      'King safety matters — usually castle kingside, but sometimes queenside',
+      'In the Najdorf: ...a6 gains space and prepares ...b5 expansion'
+    ],
+    moves: [
+      { san: 'e4',  note: "White stakes the center." },
+      { san: 'c5',  note: "The Sicilian! Black fights for d4 asymmetrically — this single move creates the richest opening in chess." },
+      { san: 'Nf3', note: "White develops and prepares d4." },
+      { san: 'd6',  note: "Black prepares e5 or e6, keeping the center flexible. This is the Najdorf/Scheveningen setup." },
+      { san: 'd4',  note: "White strikes the center." },
+      { san: 'cxd4',note: "Black trades — now Black has the half-open c-file." },
+      { san: 'Nxd4',note: "White recaptures with the knight." },
+      { san: 'Nf6', note: "Black develops with tempo, attacking e4." },
+      { san: 'Nc3', note: "White defends e4 and develops." },
+      { san: 'a6',  note: "The Najdorf! 5...a6 — the most popular move at elite levels. It stops Bb5+ and prepares ...b5 expansion." },
+      { san: 'Be3', note: "White develops the bishop to a solid square, preparing f3 or Be2." },
+      { san: 'e5',  note: "Black pushes! Gaining space and chasing the f3-knight — dynamic counterplay begins." }
+    ],
+    startFen: 'start',
+  },
+
+  'kings-indian': {
+    name: "King's Indian Defense",
+    eco: 'E60–E99',
+    side: 'black',
+    about: "A hyper-modern, aggressive defense where Black allows White to build a large center, then attacks it. Favored by Fischer, Kasparov, and countless grandmasters. Black plays for a direct kingside attack while White pushes on the queenside.",
+    ideas: [
+      'Let White build with d4+c4+e4 — then undermine it',
+      'Fianchetto the king bishop to g7 — a powerful diagonal',
+      'Castle kingside early, then launch with ...e5 or ...c5',
+      'The classic plan: ...e5, ...Ne8, ...f5 — a kingside pawn storm',
+      'If White plays e5: Black counterattacks with ...Ne4 or ...c5'
+    ],
+    moves: [
+      { san: 'd4',  note: "White stakes the center with the d-pawn." },
+      { san: 'Nf6', note: "Black develops the knight — the beginning of the KID. Black will not immediately contest the center." },
+      { san: 'c4',  note: "White expands — a powerful center is forming." },
+      { san: 'g6',  note: "Black prepares to fianchetto. The g7 bishop will become a powerful piece." },
+      { san: 'Nc3', note: "White develops." },
+      { san: 'Bg7', note: "The fianchetto is complete — the dark-squared bishop is Black's key weapon." },
+      { san: 'e4',  note: "White has three pawns in the center — a space advantage." },
+      { san: 'd6',  note: "Black controls e5 and prepares ...e5." },
+      { san: 'Nf3', note: "White develops and supports d4." },
+      { san: 'O-O', note: "Black castles into safety — the king is tucked behind the fianchetto." },
+      { san: 'Be2', note: "White develops solidly." },
+      { san: 'e5',  note: "The key KID move! Black strikes the center — the game sharpens dramatically. White must respond carefully." }
+    ],
+    startFen: 'start',
+  }
+};
+
+// ─────────────────────────────────────────────
+// BOARD STATE
+// ─────────────────────────────────────────────
+const INITIAL_BOARD = [
+  ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+  ['bP','bP','bP','bP','bP','bP','bP','bP'],
+  [null,null,null,null,null,null,null,null],
+  [null,null,null,null,null,null,null,null],
+  [null,null,null,null,null,null,null,null],
+  [null,null,null,null,null,null,null,null],
+  ['wP','wP','wP','wP','wP','wP','wP','wP'],
+  ['wR','wN','wB','wQ','wK','wB','wN','wR'],
+];
+
+// Hardcoded positions after each move for each opening
+// board[step] = 8x8 array (row 0 = rank 8, row 7 = rank 1)
+// We encode positions incrementally
+
+function deepCopy(b) { return b.map(r => [...r]); }
+
+function buildPositions(openingKey) {
+  // We'll hand-craft the board states for each step
+  const positions = { italian: buildItalian(), 'queens-gambit': buildQueensGambit(), sicilian: buildSicilian(), 'kings-indian': buildKingsIndian() };
+  return positions[openingKey];
+}
+
+function buildItalian() {
+  const states = [deepCopy(INITIAL_BOARD)];
+  let b;
+
+  // 1. e4
+  b = deepCopy(states[states.length-1]);
+  b[4][4]='wP'; b[6][4]=null; states.push(deepCopy(b));
+  // 1... e5
+  b[4][4]; b[3][4]='bP'; b[1][4]=null; states.push(deepCopy(b));
+  // 2. Nf3
+  b[5][5]='wN'; b[7][6]=null; states.push(deepCopy(b));
+  // 2... Nc6
+  b[2][2]='bN'; b[0][1]=null; states.push(deepCopy(b));
+  // 3. Bc4
+  b[4][2]='wB'; b[7][5]=null; states.push(deepCopy(b));
+  // 3... Bc5
+  b[3][2]='bB'; b[0][5]=null; states.push(deepCopy(b));
+  // 4. c3
+  b[5][2]='wP'; b[6][2]=null; states.push(deepCopy(b));
+  // 4... Nf6
+  b[2][5]='bN'; b[0][6]=null; states.push(deepCopy(b));
+  // 5. d4
+  b[4][3]='wP'; b[6][3]=null; states.push(deepCopy(b));
+  // 5... exd4
+  b[4][3]='bP'; b[3][4]=null; states.push(deepCopy(b));
+  // 6. cxd4
+  b[4][3]='wP'; b[5][2]=null; states.push(deepCopy(b));
+  // 6... Bb4+
+  b[3][1]='bB'; b[3][2]=null; states.push(deepCopy(b));
+
+  return states;
+}
+
+function buildQueensGambit() {
+  const states = [deepCopy(INITIAL_BOARD)];
+  let b;
+
+  // 1. d4
+  b = deepCopy(states[states.length-1]);
+  b[4][3]='wP'; b[6][3]=null; states.push(deepCopy(b));
+  // 1... d5
+  b[3][3]='bP'; b[1][3]=null; states.push(deepCopy(b));
+  // 2. c4
+  b[4][2]='wP'; b[6][2]=null; states.push(deepCopy(b));
+  // 2... e6
+  b[2][4]='bP'; b[1][4]=null; states.push(deepCopy(b));
+  // 3. Nc3
+  b[5][2]='wN'; b[7][1]=null; states.push(deepCopy(b));
+  // 3... Nf6
+  b[2][5]='bN'; b[0][6]=null; states.push(deepCopy(b));
+  // 4. Bg5
+  b[3][6]='wB'; b[7][5]=null; states.push(deepCopy(b));
+  // 4... Be7
+  b[2][4]='bP'; // e6 already there
+  b[1][4]='bB'; // wait — let's fix: Be7 means bishop goes to e7
+  b[1][4]=null; // bishop was at f8
+  b[2][4]='bB'; states.push(deepCopy(b));
+  // 5. e3
+  b[5][4]='wP'; b[6][4]=null; states.push(deepCopy(b));
+  // 5... O-O (black castles kingside: king g8, rook f8)
+  b[0][6]='bK'; b[0][5]='bR'; b[0][4]=null; b[0][7]=null; states.push(deepCopy(b));
+  // 6. Nf3
+  b[5][5]='wN'; b[7][6]=null; states.push(deepCopy(b));
+  // 6... b6
+  b[1][1]='bP'; b[1][1]=null; // b7 pawn moves to b6
+  b[2][1]='bP'; b[1][1]=null; states.push(deepCopy(b));
+
+  return states;
+}
+
+function buildSicilian() {
+  const states = [deepCopy(INITIAL_BOARD)];
+  let b;
+
+  // 1. e4
+  b = deepCopy(states[states.length-1]);
+  b[4][4]='wP'; b[6][4]=null; states.push(deepCopy(b));
+  // 1... c5
+  b[3][2]='bP'; b[1][2]=null; states.push(deepCopy(b));
+  // 2. Nf3
+  b[5][5]='wN'; b[7][6]=null; states.push(deepCopy(b));
+  // 2... d6
+  b[2][3]='bP'; b[1][3]=null; states.push(deepCopy(b));
+  // 3. d4
+  b[4][3]='wP'; b[6][3]=null; states.push(deepCopy(b));
+  // 3... cxd4
+  b[4][3]='bP'; b[3][2]=null; states.push(deepCopy(b));
+  // 4. Nxd4
+  b[4][3]='wN'; b[5][5]=null; states.push(deepCopy(b));
+  // 4... Nf6
+  b[2][5]='bN'; b[0][6]=null; states.push(deepCopy(b));
+  // 5. Nc3
+  b[5][2]='wN'; b[7][1]=null; states.push(deepCopy(b));
+  // 5... a6
+  b[2][0]='bP'; b[1][0]=null; states.push(deepCopy(b));
+  // 6. Be3
+  b[5][4]='wB'; b[7][5]=null; states.push(deepCopy(b));
+  // 6... e5
+  b[3][4]='bP'; b[4][3]='wN'; b[1][4]=null; states.push(deepCopy(b));
+
+  return states;
+}
+
+function buildKingsIndian() {
+  const states = [deepCopy(INITIAL_BOARD)];
+  let b;
+
+  // 1. d4
+  b = deepCopy(states[states.length-1]);
+  b[4][3]='wP'; b[6][3]=null; states.push(deepCopy(b));
+  // 1... Nf6
+  b[2][5]='bN'; b[0][6]=null; states.push(deepCopy(b));
+  // 2. c4
+  b[4][2]='wP'; b[6][2]=null; states.push(deepCopy(b));
+  // 2... g6
+  b[1][6]='bP'; b[1][6]=null;
+  b[2][6]='bP'; b[1][6]=null; states.push(deepCopy(b));
+  // 3. Nc3
+  b[5][2]='wN'; b[7][1]=null; states.push(deepCopy(b));
+  // 3... Bg7
+  b[1][6]='bB'; // g7
+  // wait: g7 is row 1, col 6
+  b[1][6]='bB'; b[0][5]=null; states.push(deepCopy(b));
+  // 4. e4
+  b[4][4]='wP'; b[6][4]=null; states.push(deepCopy(b));
+  // 4... d6
+  b[2][3]='bP'; b[1][3]=null; states.push(deepCopy(b));
+  // 5. Nf3
+  b[5][5]='wN'; b[7][6]=null; states.push(deepCopy(b));
+  // 5... O-O
+  b[0][6]='bK'; b[0][5]='bR'; b[0][4]=null; b[0][7]=null; states.push(deepCopy(b));
+  // 6. Be2
+  b[5][4]='wB'; b[7][5]=null; states.push(deepCopy(b));
+  // 6... e5
+  b[3][4]='bP'; b[1][4]=null; states.push(deepCopy(b));
+
+  return states;
+}
+
+// ─────────────────────────────────────────────
+// APP STATE
+// ─────────────────────────────────────────────
+let currentOpening = 'italian';
+let currentMode = 'study';  // study | quiz | free
+let currentStep = 0;
+let positions = buildPositions('italian');
+let quizScore = { correct: 0, wrong: 0 };
+let quizWaiting = false;
+let lastHighlight = { from: null, to: null };
+
+// ─────────────────────────────────────────────
+// BOARD RENDERING
+// ─────────────────────────────────────────────
+function renderBoard(boardState, highlightFrom, highlightTo) {
+  const el = document.getElementById('chessboard');
+  el.innerHTML = '';
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const sq = document.createElement('div');
+      const isLight = (row + col) % 2 === 0;
+      sq.className = 'sq ' + (isLight ? 'light' : 'dark');
+      sq.dataset.row = row;
+      sq.dataset.col = col;
+
+      // Coordinates
+      if (col === 7) {
+        const rankLabel = document.createElement('span');
+        rankLabel.className = 'coord-rank';
+        rankLabel.textContent = (8 - row);
+        sq.appendChild(rankLabel);
+      }
+      if (row === 7) {
+        const fileLabel = document.createElement('span');
+        fileLabel.className = 'coord-file';
+        fileLabel.textContent = 'abcdefgh'[col];
+        sq.appendChild(fileLabel);
+      }
+
+      // Highlight last move
+      if (highlightFrom && highlightFrom[0] === row && highlightFrom[1] === col) sq.classList.add('last-from');
+      if (highlightTo && highlightTo[0] === row && highlightTo[1] === col) sq.classList.add('last-to');
+
+      const piece = boardState[row][col];
+      if (piece) {
+        const pEl = document.createElement('span');
+        pEl.className = 'piece';
+        pEl.textContent = PIECES[piece];
+        pEl.title = piece;
+        if (currentMode === 'quiz') pEl.onclick = () => handleQuizClick(row, col);
+        sq.appendChild(pEl);
+      }
+
+      if (currentMode === 'quiz') sq.onclick = () => handleQuizClick(row, col);
+
+      el.appendChild(sq);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────
+function updateStepCounter() {
+  const opening = OPENINGS[currentOpening];
+  const maxStep = opening.moves.length;
+  document.getElementById('step-counter').textContent = currentStep + ' / ' + maxStep;
+}
+
+function stepForward() {
+  const opening = OPENINGS[currentOpening];
+  if (currentStep < opening.moves.length) {
+    currentStep++;
+    renderBoard(positions[currentStep], getLastFrom(), getLastTo());
+    updateStepCounter();
+    updateMoveList();
+    if (currentMode === 'study') showMoveNote();
+  }
+  document.getElementById('btn-prev').disabled = currentStep === 0;
+  document.getElementById('btn-next').disabled = currentStep === opening.moves.length;
+}
+
+function stepBack() {
+  if (currentStep > 0) {
+    currentStep--;
+    renderBoard(positions[currentStep], currentStep > 0 ? getLastFrom() : null, currentStep > 0 ? getLastTo() : null);
+    updateStepCounter();
+    updateMoveList();
+    if (currentMode === 'study') showMoveNote();
+  }
+  document.getElementById('btn-prev').disabled = currentStep === 0;
+  document.getElementById('btn-next').disabled = false;
+}
+
+function getLastFrom() {
+  // We don't track exact squares moved from/to in our simplified model
+  // Return null for simplicity (highlight just works on current step)
+  return null;
+}
+function getLastTo() { return null; }
+
+function resetBoard() {
+  currentStep = 0;
+  quizWaiting = false;
+  quizScore = { correct: 0, wrong: 0 };
+  renderBoard(positions[0], null, null);
+  updateStepCounter();
+  updateMoveList();
+  setStatus(currentMode === 'quiz'
+    ? 'Quiz mode — play the correct next move! Click the piece that should move.'
+    : 'Opening reset. Press Next to step through the line.', '');
+  document.getElementById('btn-prev').disabled = true;
+  document.getElementById('btn-next').disabled = false;
+}
+
+// ─────────────────────────────────────────────
+// STATUS / NOTES
+// ─────────────────────────────────────────────
+function setStatus(msg, type) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = 'status-bar' + (type ? ' ' + type : '');
+}
+
+function showMoveNote() {
+  const opening = OPENINGS[currentOpening];
+  if (currentStep === 0) {
+    setStatus('Step through the opening line using Next, or switch to Quiz mode.', '');
+    return;
+  }
+  const move = opening.moves[currentStep - 1];
+  const moveNum = Math.ceil(currentStep / 2);
+  const isWhite = currentStep % 2 === 1;
+  const label = moveNum + '.' + (isWhite ? '' : '..') + ' ' + move.san;
+  setStatus('Move ' + label + ': ' + move.note, 'info');
+}
+
+// ─────────────────────────────────────────────
+// MOVE LIST IN PANEL
+// ─────────────────────────────────────────────
+function updateMoveList() {
+  const opening = OPENINGS[currentOpening];
+  const el = document.getElementById('move-list-body');
+  if (!el) return;
+  let html = '';
+  for (let i = 0; i < opening.moves.length; i += 2) {
+    const mn = (i / 2) + 1;
+    const w = opening.moves[i];
+    const b = opening.moves[i + 1];
+    html += '<span class="move-pair">';
+    html += '<span class="mn">' + mn + '.</span>';
+    const wPlayed = (i + 1) <= currentStep;
+    const bPlayed = b && (i + 2) <= currentStep;
+    html += '<span class="mv' + (wPlayed ? ' played' : '') + '" title="' + (w ? w.note : '') + '">' + w.san + '</span>';
+    if (b) html += '<span class="mv' + (bPlayed ? ' played' : '') + '" title="' + b.note + '">' + b.san + '</span>';
+    html += '</span> ';
+  }
+  el.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// QUIZ MODE
+// ─────────────────────────────────────────────
+let quizSelectedFrom = null;
+
+function handleQuizClick(row, col) {
+  if (currentMode !== 'quiz') return;
+  const opening = OPENINGS[currentOpening];
+  if (currentStep >= opening.moves.length) {
+    setStatus('You completed the line! Press ↺ Reset to try again.', 'info');
+    return;
+  }
+
+  const expectedMove = opening.moves[currentStep].san;
+  const nextBoard = positions[currentStep + 1];
+  const curBoard = positions[currentStep];
+
+  // Find what changed between current and next position
+  const diff = getBoardDiff(curBoard, nextBoard);
+  // diff = { from: [r,c], to: [r,c] }
+
+  if (!quizSelectedFrom) {
+    // First click — select source
+    const piece = curBoard[row][col];
+    if (!piece) { setStatus('Click a piece to move.', ''); return; }
+    // Is this piece involved in the next move?
+    if (diff && diff.from && diff.from[0] === row && diff.from[1] === col) {
+      quizSelectedFrom = [row, col];
+      setStatus('Good pick! Now click the destination square.', 'info');
+      highlightSelected(row, col);
+    } else {
+      setStatus("That's not the right piece. Think: " + moveHint(currentStep), 'wrong');
+    }
+  } else {
+    // Second click — select destination
+    if (diff && diff.to && diff.to[0] === row && diff.to[1] === col) {
+      // Correct!
+      quizScore.correct++;
+      quizSelectedFrom = null;
+      currentStep++;
+      renderBoard(positions[currentStep], null, null);
+      updateStepCounter();
+      updateMoveList();
+      updateQuizScore();
+      if (currentStep >= opening.moves.length) {
+        setStatus('🎉 Perfect! You played the whole line correctly! Reset to drill again.', 'correct');
+      } else {
+        setStatus('✓ Correct! Move: ' + opening.moves[currentStep - 1].san + ' — ' + opening.moves[currentStep - 1].note, 'correct');
+        setTimeout(() => setStatus('Your turn — what\'s move ' + (Math.ceil((currentStep + 1) / 2)) + (currentStep % 2 === 0 ? '.' : '...') + '?', ''), 2000);
+      }
+    } else {
+      quizScore.wrong++;
+      quizSelectedFrom = null;
+      setStatus('✗ Wrong square. The right move was: ' + expectedMove + '. Try again!', 'wrong');
+      renderBoard(positions[currentStep], null, null);
+      updateQuizScore();
+    }
+  }
+}
+
+function highlightSelected(row, col) {
+  const squares = document.querySelectorAll('.sq');
+  squares.forEach(sq => {
+    if (parseInt(sq.dataset.row) === row && parseInt(sq.dataset.col) === col) {
+      sq.classList.add('from');
+    }
+  });
+}
+
+function getBoardDiff(b1, b2) {
+  let from = null, to = null;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (b1[r][c] && !b2[r][c]) from = [r, c];
+      if (!b1[r][c] && b2[r][c]) to = [r, c];
+      // piece changed (capture)
+      if (b1[r][c] && b2[r][c] && b1[r][c] !== b2[r][c]) {
+        if (!from) from = [r, c]; // captured piece source — tricky; prefer tracking 'from' as null square
+        to = [r, c];
+      }
+    }
+  }
+  return { from, to };
+}
+
+function moveHint(step) {
+  const opening = OPENINGS[currentOpening];
+  const m = opening.moves[step];
+  const isWhite = step % 2 === 0;
+  return (isWhite ? 'White' : 'Black') + ' plays ' + m.san;
+}
+
+function updateQuizScore() {
+  const el = document.getElementById('quiz-score');
+  if (el) el.textContent = '✓ ' + quizScore.correct + '  ✗ ' + quizScore.wrong;
+}
+
+// ─────────────────────────────────────────────
+// PANEL
+// ─────────────────────────────────────────────
+function renderPanel() {
+  const opening = OPENINGS[currentOpening];
+  const panel = document.getElementById('panel');
+
+  let ideasHTML = opening.ideas.map(i => `<li>${i}</li>`).join('');
+
+  panel.innerHTML = `
+    <h2>${opening.name}</h2>
+    <div class="eco">ECO ${opening.eco} · Playing as ${opening.side === 'white' ? '♔ White' : '♚ Black'}</div>
+    <p class="about">${opening.about}</p>
+
+    <div class="idea-title">Key Ideas</div>
+    <ul class="idea-list">${ideasHTML}</ul>
+
+    <hr class="divider">
+
+    <div class="move-list-title">Main Line ${currentMode === 'quiz' ? '<span class="score-badge" id="quiz-score">✓ 0  ✗ 0</span>' : ''}</div>
+    <div class="move-list" id="move-list-body"></div>
+
+    ${currentMode === 'quiz' ? '<div class="quiz-progress">Click pieces to play moves from memory</div>' : ''}
+  `;
+
+  updateMoveList();
+  if (currentMode === 'quiz') updateQuizScore();
+}
+
+// ─────────────────────────────────────────────
+// OPENING / MODE SELECTION
+// ─────────────────────────────────────────────
+function selectOpening(key) {
+  currentOpening = key;
+  currentStep = 0;
+  quizScore = { correct: 0, wrong: 0 };
+  quizSelectedFrom = null;
+  positions = buildPositions(key);
+
+  // Update sidebar
+  document.querySelectorAll('.opening-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + key).classList.add('active');
+
+  renderBoard(positions[0], null, null);
+  updateStepCounter();
+  renderPanel();
+
+  if (currentMode === 'study') setStatus('Step through the ' + OPENINGS[key].name + ' using Next →', '');
+  else if (currentMode === 'quiz') setStatus('Quiz: play the correct moves from memory!', '');
+
+  document.getElementById('btn-prev').disabled = true;
+  document.getElementById('btn-next').disabled = false;
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  currentStep = 0;
+  quizScore = { correct: 0, wrong: 0 };
+  quizSelectedFrom = null;
+
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + mode).classList.add('active');
+
+  const isStudy = mode === 'study';
+  const isQuiz = mode === 'quiz';
+  const isFree = mode === 'free';
+
+  document.getElementById('btn-next').style.display = isFree ? 'none' : '';
+  document.getElementById('btn-prev').style.display = isFree ? 'none' : '';
+  document.getElementById('btn-next').disabled = false;
+  document.getElementById('btn-prev').disabled = true;
+
+  renderBoard(positions[0], null, null);
+  updateStepCounter();
+  renderPanel();
+
+  if (isStudy) setStatus('Study mode: step through the line with Next and read the explanations.', '');
+  else if (isQuiz) setStatus('Quiz mode — play the correct next move! Click the piece, then the destination.', '');
+  else setStatus('Free play: the board is reset. Study the starting position.', '');
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+positions = buildPositions('italian');
+renderBoard(positions[0], null, null);
+updateStepCounter();
+renderPanel();
+setStatus('Welcome! Select an opening, then step through with Next ▶ or drill with Quiz mode.', '');
+document.getElementById('btn-prev').disabled = true;
+</script>
+</body>
+</html>
