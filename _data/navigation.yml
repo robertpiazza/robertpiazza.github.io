@@ -1,8 +1,10 @@
 - title: Home
   url: /
-  title: Data Science
+- title: Data Science
   url: /dsml/
 - title: About
   url: /about/
 - title: Archive
   url: /archive/
+- title: Projects
+  url: /projects/

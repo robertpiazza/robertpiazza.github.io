@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How networks work, from the wire up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --surface2:#f6f8fa; --ink:#14213d; --muted:#4f5b70; --line:#cfd6df;
+  --accent:#1d4ed8;
+  --l1:#9a3412;  /* physical / copper */
+  --fiber:#0e7490;
+  --radio:#7c3aed;
+  --l2:#a16207;  /* link: ethernet, MAC */
+  --l3:#1d4ed8;  /* internet: IP */
+  --l4:#15803d;  /* transport: TCP/UDP ports */
+  --l7:#9333ea;  /* application */
+  --sec:#be123c; /* security: TLS, VPN */
+  --good:#15803d; --bad:#b91c1c;
+  --code:#e6ebf1;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --cond:"IBM Plex Sans Condensed", "Arial Narrow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1520; --surface:#172030; --surface2:#1c2738; --ink:#e4e9f1; --muted:#9daabd; --line:#2b3a50;
+    --accent:#7aa2ff; --l1:#fb8a5a; --fiber:#38c6e0; --radio:#b28cff;
+    --l2:#facc15; --l3:#7aa2ff; --l4:#4ade80; --l7:#d19bff; --sec:#fb7185; --good:#4ade80; --bad:#f87171;
+    --code:#212d40; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1520; --surface:#172030; --surface2:#1c2738; --ink:#e4e9f1; --muted:#9daabd; --line:#2b3a50;
+  --accent:#7aa2ff; --l1:#fb8a5a; --fiber:#38c6e0; --radio:#b28cff;
+  --l2:#facc15; --l3:#7aa2ff; --l4:#4ade80; --l7:#d19bff; --sec:#fb7185; --good:#4ade80; --bad:#f87171;
+  --code:#212d40; color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 56px);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px}
+.topbar b{font-family:var(--cond);font-weight:600;font-size:16px;letter-spacing:.01em}
+.topbar a{font-size:15px;text-decoration:none}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent);width:0}
+
+main{max-width:760px;margin:0 auto;padding:0 18px 80px}
+.hero{padding:44px 0 20px}
+.hero h1{font-family:var(--cond);font-weight:700;font-size:clamp(34px,8vw,58px);line-height:1.02;letter-spacing:-.01em;margin:0 0 14px}
+.hero p{color:var(--muted);margin:0 0 10px;max-width:62ch}
+.herowave{margin:22px 0 6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 12px 8px}
+.herowave svg{display:block;width:100%;height:auto}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:16px 0 4px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+nav.toc{margin:28px 0 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+nav.toc h2{font-family:var(--cond);font-size:20px;margin:0 0 8px}
+nav.toc ol{margin:0;padding-left:0;list-style:none;counter-reset:c;columns:2;column-gap:28px;font-size:15px}
+nav.toc li:not(.part){counter-increment:c;padding-left:1.9em;position:relative}
+nav.toc li:not(.part)::before{content:counter(c);position:absolute;left:0;top:2px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+nav.toc li{break-inside:avoid;margin:2px 0}
+nav.toc .part{margin-top:10px;font-weight:600;color:var(--muted);font-size:13.5px}
+nav.toc .part:first-child{margin-top:0}
+@media (max-width:560px){nav.toc ol{columns:1}}
+
+.partHead{margin:64px 0 0;padding-top:18px;border-top:3px solid var(--ink)}
+.partHead p{margin:0;color:var(--muted);font-size:15px}
+.partHead h2{font-family:var(--cond);font-size:28px;margin:2px 0 0;line-height:1.15}
+
+section.lesson{margin-top:44px;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 56px)}
+section.lesson h3{font-family:var(--cond);font-weight:600;font-size:26px;line-height:1.15;margin:0 0 4px;display:flex;gap:12px;align-items:baseline}
+section.lesson h3 .n{font-family:var(--mono);font-size:15px;color:var(--muted);font-weight:500;min-width:1.6em}
+.q{color:var(--muted);font-style:italic;margin:0 0 14px;font-size:15.5px}
+section.lesson p{margin:0 0 14px;max-width:68ch}
+section.lesson ul,section.lesson ol{margin:0 0 14px;padding-left:1.3em;max-width:66ch}
+section.lesson li{margin:4px 0}
+h4{font-family:var(--cond);font-weight:600;font-size:19px;margin:22px 0 6px}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:var(--code);padding:1px 5px;border-radius:4px}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0 18px}
+.fig svg{display:block;width:100%;height:auto;max-width:640px;margin:0 auto}
+.fig figcaption,.cap{font-size:14.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+.key{border-left:4px solid var(--accent);background:var(--surface);padding:12px 14px;border-radius:0 8px 8px 0;margin:16px 0;font-size:16px}
+.key strong{font-weight:600}
+
+table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.4}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--surface2)}
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-x:auto;margin:16px 0 18px}
+.tbl table{min-width:540px}
+.tbl.narrow table{min-width:0}
+
+/* SVG tokens */
+svg text{font-family:var(--sans);fill:var(--ink)}
+svg .t{font-size:13px}
+svg .ts{font-size:12px;fill:var(--muted)}
+svg .tm{font-family:var(--mono);font-size:11.5px;fill:var(--muted)}
+svg .tb{font-size:13.5px;font-weight:600}
+svg .dev{fill:var(--surface2);stroke:var(--ink);stroke-width:1.4}
+svg .devfill{fill:var(--ink)}
+svg .wire{stroke:var(--muted);stroke-width:2;fill:none}
+svg .wifi{stroke:var(--radio);stroke-width:1.6;fill:none;stroke-dasharray:3 4}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .ink{stroke:var(--ink);fill:none}
+svg .arrow{stroke:var(--ink);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg .zone{fill:var(--l3);opacity:.07}
+svg .zone2{fill:var(--l2);opacity:.08}
+
+/* Buttons & tabs */
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button.b{font:inherit;font-size:14.5px;padding:8px 13px;border-radius:7px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);cursor:pointer;min-height:38px}
+button.b:hover{border-color:var(--accent)}
+button.b[aria-pressed="true"],button.b.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] button.b.on, :root[data-theme="dark"] button.b[aria-pressed="true"]{color:#0f1520}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.b.on, :root:not([data-theme="light"]) button.b[aria-pressed="true"]{color:#0f1520}}
+
+/* Encapsulation */
+.env{font-family:var(--mono);font-size:13px;line-height:1.35}
+.wrap{border:2px solid;border-radius:8px;padding:6px;margin-top:4px;transition:opacity .25s}
+.wrap>.hdr{display:flex;flex-wrap:wrap;gap:4px 10px;padding:4px 6px 6px;font-size:12.5px}
+.wrap>.hdr b{font-family:var(--sans);font-weight:600;font-size:13px}
+.w2{border-color:var(--l2);background:color-mix(in srgb,var(--l2) 13%,var(--surface))}
+.w3{border-color:var(--l3);background:color-mix(in srgb,var(--l3) 10%,var(--surface))}
+.w4{border-color:var(--l4);background:color-mix(in srgb,var(--l4) 11%,var(--surface))}
+.w7{border-color:var(--l7);background:color-mix(in srgb,var(--l7) 11%,var(--surface));padding:10px}
+.wS{border-color:var(--sec);background:color-mix(in srgb,var(--sec) 10%,var(--surface))}
+.w2>.hdr b{color:var(--l2)} .w3>.hdr b{color:var(--l3)} .w4>.hdr b{color:var(--l4)}
+.ghost{border-color:transparent;background:none;padding:0;margin:0}
+.ghost>.hdr{display:none}
+.bits{font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--l1);padding:8px;border:2px dashed var(--l1);border-radius:8px;margin-top:8px}
+
+/* Layer stack */
+.stack{display:grid;gap:6px;margin:14px 0}
+.layer{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:start;padding:10px 12px;border-radius:8px;border-left:6px solid;background:var(--surface)}
+.layer b{font-family:var(--cond);font-size:16.5px;font-weight:600}
+.layer small{display:block;color:var(--muted);font-size:13.5px}
+.layer div{font-size:15px}
+@media (max-width:520px){.layer{grid-template-columns:1fr;gap:2px}}
+
+/* Bytes */
+.bytes{display:flex;gap:4px;flex-wrap:wrap;font-family:var(--mono);font-size:18px;margin:6px 0}
+.bytes span{padding:6px 8px;border-radius:6px;border:2px solid}
+.oui{border-color:var(--l2);background:color-mix(in srgb,var(--l2) 12%,transparent)}
+.nic{border-color:var(--muted);background:var(--surface2)}
+
+/* Subnet calc */
+.calc{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0}
+.calc label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+.calc input[type=text]{font-family:var(--mono);font-size:16px;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);width:100%;max-width:260px}
+.calc input[type=range]{width:100%;max-width:420px;accent-color:var(--accent)}
+.row2{display:flex;flex-wrap:wrap;gap:4px 24px}
+.bitrow{display:flex;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:14px;margin:6px 0}
+.oct{display:flex}
+.oct span{width:13px;text-align:center;padding:3px 0;border-radius:2px}
+.bn{background:color-mix(in srgb,var(--l3) 22%,transparent);color:var(--l3);font-weight:600}
+.bh{background:color-mix(in srgb,var(--l4) 18%,transparent);color:var(--l4)}
+.res{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14.5px;margin-top:10px}
+.res dt{color:var(--muted)}
+.res dd{margin:0;font-family:var(--mono);font-size:14px}
+.verdict{margin-top:10px;padding:9px 12px;border-radius:7px;font-size:15px}
+.v-same{background:color-mix(in srgb,var(--good) 14%,transparent)}
+.v-diff{background:color-mix(in srgb,var(--l2) 16%,transparent)}
+
+/* Cells for v4/v6 */
+.cells{display:grid;gap:2px;margin:6px 0 12px}
+.cells i{display:block;height:10px;border-radius:1px;background:var(--l3)}
+.c4{grid-template-columns:repeat(32,1fr)}
+.c6{grid-template-columns:repeat(32,1fr)}
+
+/* Switch sim */
+.sim{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:640px){.sim{grid-template-columns:1.25fr 1fr}}
+.log{font-size:14.5px;min-height:3.2em;background:var(--surface2);border-radius:7px;padding:9px 11px;margin-top:8px}
+.mt td,.mt th{font-family:var(--mono);font-size:12px;padding:5px 7px}
+.mt th{font-family:var(--sans)}
+svg .lnk{stroke:var(--line);stroke-width:3;transition:stroke .2s}
+svg .lnk.src{stroke:var(--l2);stroke-width:4}
+svg .lnk.out{stroke:var(--accent);stroke-width:4}
+svg .lnk.flood{stroke:var(--accent);stroke-width:4;stroke-dasharray:6 5}
+
+/* See-through figures */
+svg .trace{stroke:var(--line);stroke-width:2.2;fill:none;transition:stroke .3s}
+svg .trace.sig{stroke:var(--l1);stroke-width:3}
+svg .trace.in{stroke:var(--l2);stroke-width:3}
+svg .trace.out{stroke:var(--accent);stroke-width:3}
+svg .chip{fill:var(--surface);stroke:var(--ink);stroke-width:1.4;transition:stroke .3s}
+svg .chip.on{stroke:var(--accent);stroke-width:2.6}
+svg .hl{fill:var(--accent);fill-opacity:0;transition:fill-opacity .3s}
+svg .hl.on{fill-opacity:.18}
+#swFrame{transition:transform .6s ease-in-out}
+#xTable tr.m td{background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:600}
+#xTable tr.n td{color:var(--muted)}
+svg .node{fill:var(--surface);stroke:var(--ink);stroke-width:1.6}
+svg .node.on{fill:var(--accent);stroke:var(--accent)}
+svg .nodeT{font-size:13px;font-weight:600;fill:var(--ink)}
+svg .nodeT.on{fill:var(--surface)}
+svg .hop{stroke:var(--line);stroke-width:2.4;fill:none}
+svg .hop.done{stroke:var(--l3);stroke-width:3}
+svg .hop.now{stroke:var(--accent);stroke-width:4}
+
+/* NAT stepper */
+.path{display:flex;align-items:center;gap:4px;font-size:13px;margin:6px 0 12px;flex-wrap:wrap}
+.path span{padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface2)}
+.path span.here{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] .path span.here{color:#0f1520}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .path span.here{color:#0f1520}}
+.path em{color:var(--muted);font-style:normal}
+.pkt{border:2px solid var(--l3);border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:14px;background:color-mix(in srgb,var(--l3) 7%,transparent)}
+.pkt div{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:2px 0}
+.pkt .lab{font-family:var(--sans);color:var(--muted);font-size:13.5px}
+.chg{background:color-mix(in srgb,var(--l2) 30%,transparent);border-radius:4px;padding:0 4px}
+.drop{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.stepText{font-size:15.5px;margin:12px 0 4px;min-height:4.5em}
+
+/* Tabs for build stages */
+.stage{display:none}
+.stage.on{display:block}
+
+/* Port doors */
+.doors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}
+.door{border:2px solid var(--l4);border-radius:8px;padding:8px 10px;background:color-mix(in srgb,var(--l4) 7%,transparent)}
+.door b{font-family:var(--mono);font-size:17px;color:var(--l4)}
+.door span{display:block;font-size:13.5px;color:var(--muted)}
+.door.closed{border-style:dashed;border-color:var(--line);background:none}
+.door.closed b{color:var(--muted)}
+
+/* Timeline */
+section.lesson ol.timeline{list-style:none;padding:0;margin:16px 0;counter-reset:t;max-width:none}
+section.lesson ol.timeline li{counter-increment:t;position:relative;padding:0 0 18px 46px;margin:0}
+ol.timeline li::before{content:counter(t);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--surface);border:2px solid var(--ink);font-family:var(--mono);font-size:13px;display:grid;place-items:center}
+ol.timeline li::after{content:"";position:absolute;left:15px;top:32px;bottom:2px;width:2px;background:var(--line)}
+ol.timeline li:last-child::after{display:none}
+ol.timeline b{font-weight:600}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:2px;border:1px solid}
+.tg2{color:var(--l2);border-color:var(--l2)}
+.tg3{color:var(--l3);border-color:var(--l3)}
+.tg4{color:var(--l4);border-color:var(--l4)}
+.tg7{color:var(--l7);border-color:var(--l7)}
+.tgS{color:var(--sec);border-color:var(--sec)}
+.tg1{color:var(--l1);border-color:var(--l1)}
+
+/* Phone IDs */
+.idgroups{display:grid;gap:10px;margin:14px 0}
+@media (min-width:620px){.idgroups{grid-template-columns:1fr 1fr}}
+.idg{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.idg h5{font-family:var(--cond);font-size:17px;margin:0 0 6px;font-weight:600}
+.idg dl{margin:0}
+.idg dt{font-weight:600;font-size:15px;margin-top:8px}
+.idg dt span{font-family:var(--mono);font-weight:400;font-size:12.5px;color:var(--muted);margin-left:6px}
+.idg dd{margin:2px 0 0;font-size:14.5px;color:var(--muted)}
+
+footer{margin-top:60px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="topbar"><b>How networks work</b><a href="#contents">Contents</a><div class="progress" id="progress"></div></div>
+<main>
+
+<header class="hero">
+  <h1>How networks work, from the wire up</h1>
+  <p>A computer can only do one physical thing to a network: change a voltage, a light, or a radio wave over time. Every address, port, and encryption scheme is a set of rules built on top of that. These lessons start with the signal and add one rule at a time until a web page loads.</p>
+  <div class="herowave" aria-label="The letters H and i as eight-bit binary, drawn as a voltage on a wire">
+    <svg id="heroWave" viewBox="0 0 400 96" role="img"></svg>
+  </div>
+  <p class="cap" style="font-size:14px;color:var(--muted)">The text “Hi” as it leaves your computer on a copper cable: two characters, sixteen bits, each one a high or low voltage held for one time slot.</p>
+  <div class="legend" aria-label="Color key used in every diagram">
+    <span><i style="background:var(--l1)"></i>Physical signal</span>
+    <span><i style="background:var(--l2)"></i>Link: Ethernet, Wi-Fi, MAC</span>
+    <span><i style="background:var(--l3)"></i>Internet: IP</span>
+    <span><i style="background:var(--l4)"></i>Transport: TCP, UDP, ports</span>
+    <span><i style="background:var(--l7)"></i>Application data</span>
+    <span><i style="background:var(--sec)"></i>Security: TLS, VPN</span>
+  </div>
+</header>
+
+<nav class="toc" id="contents" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li class="part">Moving bits</li>
+    <li><a href="#signals">Bits become signals</a></li>
+    <li><a href="#media">Copper, fiber, and radio</a></li>
+    <li><a href="#wifi">Why wireless standards exist</a></li>
+    <li class="part">The local network</li>
+    <li><a href="#layers">Layers and envelopes</a></li>
+    <li><a href="#build">The smallest network that works</a></li>
+    <li><a href="#mac">MAC addresses</a></li>
+    <li><a href="#switch">What a switch physically does</a></li>
+    <li class="part">Between networks</li>
+    <li><a href="#ip">IP addresses</a></li>
+    <li><a href="#subnet">Subnet masks</a></li>
+    <li><a href="#routing">Routers, ARP, and hops</a></li>
+    <li><a href="#ipv6">IPv4 and IPv6</a></li>
+    <li class="part">Conversations</li>
+    <li><a href="#ports">Ports</a></li>
+    <li><a href="#tcp">TCP, UDP, and “TCP/IP”</a></li>
+    <li><a href="#nat">Crossing the home router (NAT)</a></li>
+    <li><a href="#dns">DNS</a></li>
+    <li class="part">Security</li>
+    <li><a href="#tls">TLS and SSL</a></li>
+    <li><a href="#ca">Certificate authorities</a></li>
+    <li><a href="#vpn">VPNs</a></li>
+    <li class="part">All together</li>
+    <li><a href="#journey">Loading one web page</a></li>
+    <li><a href="#phone">The numbers on your phone</a></li>
+  </ol>
+</nav>
+
+<!-- ============ PART 1 ============ -->
+<div class="partHead"><p>Part 1</p><h2>Moving bits</h2></div>
+
+<section class="lesson" id="signals">
+  <h3><span class="n">1</span>Bits become signals</h3>
+  <p class="q">How does traffic get physically transported?</p>
+  <p>Everything a computer sends is a sequence of bits, 1s and 0s. To travel, each bit has to become something physical: a voltage on a copper wire, a pulse of light in a glass fiber, or a change in a radio wave.</p>
+  <p>The sender and receiver agree in advance on what a 1 looks like, what a 0 looks like, and how long each bit lasts. The receiver measures the signal at that rate and rebuilds the bits. Here is the same byte, <code>10110010</code>, on all three kinds of media.</p>
+  <figure class="fig">
+    <svg id="sigSvg" viewBox="0 0 400 330" role="img" aria-label="The byte 10110010 as a voltage square wave, as light pulses, and as a radio wave whose amplitude changes"></svg>
+    <figcaption>Copper switches between voltage levels. Fiber turns a laser on and off. Radio changes the size (and in practice the timing, or phase) of a continuous wave.</figcaption>
+  </figure>
+  <p>Real links pack more than one bit into each change. Gigabit Ethernet sends on all four wire pairs at once using five voltage levels, so each signal change carries about two bits per pair. Wi-Fi 7 varies amplitude and phase together to make 4,096 distinct wave shapes, which is 12 bits per symbol. The principle is the same: a shape that both sides have agreed means a particular group of bits.</p>
+  <p>Links also need to stay in sync. A long run of identical bits would be a flat line, and the receiver could lose count of how many bits went by. So links scramble or re-encode the data to guarantee frequent transitions, and the receiver locks its clock to those transitions.</p>
+  <p>In a computer, the network card does this conversion. The operating system hands it a finished message, called a frame, as bytes in memory. The card adds a checksum, sends the bits out one after another, and a chip called the PHY turns each bit into a voltage on the cable.</p>
+  <figure class="fig">
+    <svg id="nicSvg" viewBox="0 0 400 272" role="img" aria-label="A network card: a frame of bytes enters the MAC chip, which outputs bits; the PHY chip turns the bits into voltage levels on the cable"></svg>
+    <figcaption>The colored fields of the frame (addresses, IP, TCP, data) are explained in lessons 4 to 6. The card doesn’t care what they mean; it sends every byte the same way.</figcaption>
+  </figure>
+  <div class="key"><strong>Notice what is missing.</strong> Nothing in the signal says where the bits are going. A wire only connects two points. Getting data to the right computer comes from rules on top of the signal: bits are grouped into messages, messages carry addresses, and devices along the way read those addresses and choose where to send each message next. Every lesson after this one adds one of those rules.</div>
+</section>
+
+<section class="lesson" id="media">
+  <h3><span class="n">2</span>Copper, fiber, and radio</h3>
+  <p class="q">What’s the difference in mechanics between copper or fiber and wireless?</p>
+  <h4>Copper twisted pair</h4>
+  <p>An Ethernet cable holds four pairs of copper wires. Each pair carries a signal as a <em>difference</em> in voltage between its two wires: when one goes up, the other goes down. Electrical noise from outside hits both wires about equally. The receiver subtracts one wire from the other, so the noise cancels and the signal remains. The twist keeps both wires equally exposed to the noise. A single Ethernet run is limited to 100 meters before the signal weakens too much.</p>
+  <h4>Fiber</h4>
+  <p>A fiber is a glass strand thinner than a hair: a core surrounded by a cladding of slightly different glass. Light that hits the boundary at a shallow angle reflects back into the core every time (total internal reflection), so it stays trapped for kilometers. Glass doesn’t conduct electricity, so electrical noise has no effect, and the loss is low enough that single-mode fiber runs tens of kilometers without help. Undersea cables add optical amplifiers roughly every 50 to 100 km.</p>
+  <figure class="fig">
+    <svg id="mediaSvg" viewBox="0 0 400 230" role="img" aria-label="A twisted pair with noise affecting both wires equally, and light bouncing inside a fiber core"></svg>
+    <figcaption>Top: noise (gray spikes) lands on both wires of the pair, so subtracting one from the other removes it. Bottom: light reflects off the core’s boundary and stays inside.</figcaption>
+  </figure>
+  <h4>Radio</h4>
+  <p>A Wi-Fi radio drives an oscillating current through an antenna at 2.4, 5, or 6 billion cycles per second, which launches an electromagnetic wave into the room. Unlike a cable, the wave spreads in every direction. Its strength falls quickly with distance and with every wall, and it bounces off surfaces, so the receiver hears several slightly delayed copies at once. Wi-Fi’s signal processing exists largely to sort out those copies.</p>
+
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Copper (Cat5e/6)</th><th>Fiber</th><th>Wi-Fi</th></tr></thead>
+    <tbody>
+      <tr><td><b>What carries the bit</b></td><td>Voltage difference on a wire pair</td><td>Light from a laser</td><td>Shape of a radio wave</td></tr>
+      <tr><td><b>Signal speed</b></td><td>About 2/3 the speed of light</td><td>About 2/3 the speed of light</td><td>Nearly the speed of light</td></tr>
+      <tr><td><b>Typical reach</b></td><td>100 m per run</td><td>Hundreds of meters to tens of km</td><td>Tens of meters indoors</td></tr>
+      <tr><td><b>Interference</b></td><td>Low; pairs cancel noise</td><td>None from electrical sources</td><td>High: walls, neighbors, microwaves</td></tr>
+      <tr><td><b>Who uses the medium</b></td><td>Two devices, both directions at once</td><td>Two devices, both directions at once</td><td>Everyone on the channel, one at a time</td></tr>
+      <tr><td><b>Eavesdropping</b></td><td>Needs physical access</td><td>Needs physical access, hard to tap</td><td>Anyone in range can receive</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4>The biggest difference is sharing</h4>
+  <p>A modern Ethernet cable is a private link between exactly two devices, and both can transmit at the same time because each direction has its own signal path (full duplex). There are no collisions on it.</p>
+  <p>Radio is shared. Every device on the same channel hears every transmission. If two transmit at once, the waves overlap and both messages are garbled. A radio can’t hear others while it is transmitting, so Wi-Fi uses listen-before-talk: wait until the channel is quiet, wait a random extra delay, transmit, then expect an acknowledgment. No acknowledgment means try again. This is why Wi-Fi slows down as more devices get busy, and why it drops to slower, more robust modulations when the signal is weak.</p>
+  <p>Because anyone in range receives the signal, Wi-Fi also encrypts every frame (WPA2 or WPA3), with keys derived from the network password or from per-user credentials.</p>
+</section>
+
+<section class="lesson" id="wifi">
+  <h3><span class="n">3</span>Why wireless standards exist</h3>
+  <p class="q">What’s the point of wireless standards?</p>
+  <p>A radio signal means nothing unless the receiver knows exactly how it was built: which frequency, how wide a slice of spectrum, what wave shapes stand for which bits, how bits are grouped into frames, how long to wait before transmitting, and how to encrypt. A standard is that shared rulebook.</p>
+  <ul>
+    <li><b>IEEE</b> writes the technical specification, called 802.11, and adds a letter pair for each revision (802.11ac, 802.11ax).</li>
+    <li><b>The Wi-Fi Alliance</b> tests products for compliance and gives generations their simpler names (Wi-Fi 6, Wi-Fi 7).</li>
+    <li><b>Regulators</b> such as the FCC decide which frequencies are open for unlicensed use and at what power.</li>
+  </ul>
+  <p>The result is that a phone from one company joins a router from another, and a 2019 laptop still works with a 2025 router, because newer devices can fall back to an older mode.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Name</th><th>IEEE</th><th>Year</th><th>Bands</th><th>Top theoretical rate</th></tr></thead>
+    <tbody>
+      <tr><td>(none)</td><td>802.11b</td><td>1999</td><td>2.4 GHz</td><td>11 Mb/s</td></tr>
+      <tr><td>(none)</td><td>802.11a</td><td>1999</td><td>5 GHz</td><td>54 Mb/s</td></tr>
+      <tr><td>(none)</td><td>802.11g</td><td>2003</td><td>2.4 GHz</td><td>54 Mb/s</td></tr>
+      <tr><td>Wi-Fi 4</td><td>802.11n</td><td>2009</td><td>2.4 and 5 GHz</td><td>600 Mb/s</td></tr>
+      <tr><td>Wi-Fi 5</td><td>802.11ac</td><td>2013</td><td>5 GHz</td><td>About 3.5 to 6.9 Gb/s</td></tr>
+      <tr><td>Wi-Fi 6</td><td>802.11ax</td><td>2019</td><td>2.4 and 5 GHz</td><td>About 9.6 Gb/s</td></tr>
+      <tr><td>Wi-Fi 6E</td><td>802.11ax</td><td>2020</td><td>Adds 6 GHz</td><td>About 9.6 Gb/s</td></tr>
+      <tr><td>Wi-Fi 7</td><td>802.11be</td><td>2024</td><td>2.4, 5, and 6 GHz</td><td>About 46 Gb/s</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each generation got faster by combining a few techniques: more antennas sending separate streams in parallel (MIMO), wider channels (20 MHz up to 320 MHz), denser wave shapes (64 up to 4,096 combinations), and better scheduling. Wi-Fi 6 lets the access point split a channel among several devices at once, which helps crowded homes more than raw speed does. Wi-Fi 7 can use two or three bands at the same time for one connection. The next generation, 802.11bn, is aimed at reliability and consistent latency rather than peak speed.</p>
+  <p>The rates in the table assume every antenna, the widest channel, and a perfect signal. A phone with two antennas in another room gets a small fraction of that.</p>
+  <p>Other wireless systems follow their own standards: Bluetooth for short-range, low-power links; 3GPP’s LTE and 5G for cellular. Wired Ethernet has one too, IEEE 802.3.</p>
+</section>
+
+<!-- ============ PART 2 ============ -->
+<div class="partHead"><p>Part 2</p><h2>The local network</h2></div>
+
+<section class="lesson" id="layers">
+  <h3><span class="n">4</span>Layers and envelopes</h3>
+  <p>Networking divides the work into layers. Each layer solves one problem and hands its data to the layer below to carry. The set of layers the internet uses is called the TCP/IP model, after its two main protocols.</p>
+  <div class="stack">
+    <div class="layer" style="border-color:var(--l7)"><div><b>Application</b><small>Layer 7</small></div><div>What the programs say to each other. Web pages (HTTP), name lookups (DNS), email.</div></div>
+    <div class="layer" style="border-color:var(--l4)"><div><b>Transport</b><small>Layer 4</small></div><div>Which program on the machine, and did everything arrive? TCP and UDP, identified by <b>port numbers</b>.</div></div>
+    <div class="layer" style="border-color:var(--l3)"><div><b>Internet</b><small>Layer 3</small></div><div>Which machine, anywhere in the world? The Internet Protocol, identified by <b>IP addresses</b>.</div></div>
+    <div class="layer" style="border-color:var(--l2)"><div><b>Link</b><small>Layer 2</small></div><div>Which device on this one cable or radio channel? Ethernet and Wi-Fi, identified by <b>MAC addresses</b>.</div></div>
+    <div class="layer" style="border-color:var(--l1)"><div><b>Physical</b><small>Layer 1</small></div><div>How bits become voltage, light, or radio. Lessons 1 to 3.</div></div>
+  </div>
+  <p>When your browser sends a request, each layer wraps what it received from the layer above in its own header, like putting a letter in an envelope and then putting that envelope in a shipping box. The receiving machine opens them in reverse order. Step through it:</p>
+  <div class="fig">
+    <div class="btns" id="encBtns" role="group" aria-label="Encapsulation steps"></div>
+    <div class="env" id="encView"></div>
+    <p class="cap" id="encCap"></p>
+  </div>
+  <p>The layer numbers come from an older seven-layer reference model (OSI). The numbering stuck even though the internet never used all seven, which is why people call a switch a “layer 2” device and a router a “layer 3” device.</p>
+</section>
+
+<section class="lesson" id="build">
+  <h3><span class="n">5</span>The smallest network that works</h3>
+  <p class="q">Can we show an example network with the minimum hardware for it to work?</p>
+  <p>Build it up one device at a time. Each piece of hardware is added to solve a specific problem the previous setup couldn’t.</p>
+  <div class="fig">
+    <div class="btns" id="buildBtns" role="group" aria-label="Network build stages">
+      <button class="b" aria-pressed="true" data-stage="0">Two computers</button>
+      <button class="b" aria-pressed="false" data-stage="1">Add a switch</button>
+      <button class="b" aria-pressed="false" data-stage="2">Add a router</button>
+      <button class="b" aria-pressed="false" data-stage="3">A home network</button>
+    </div>
+    <div class="stage on" data-stage="0">
+      <svg id="st0" viewBox="0 0 400 200" role="img" aria-label="Two computers connected by one Ethernet cable"></svg>
+      <p class="cap">Two computers and one Ethernet cable are a complete network. Each network card converts frames to signals and back. When A sends a frame addressed to B’s MAC address, B’s card accepts it. Modern network cards detect which wires to send on, so an ordinary cable works without a special crossover cable. With IP addresses set by hand, these two machines can share files.</p>
+    </div>
+    <div class="stage" data-stage="1">
+      <svg id="st1" viewBox="0 0 400 270" role="img" aria-label="Four computers connected to one switch"></svg>
+      <p class="cap"><b>Problem:</b> a cable has only two ends. <b>Fix:</b> a switch, which connects many devices and delivers each frame only to the port where its destination is (lesson 7). Everything plugged into the switch is one local network.</p>
+    </div>
+    <div class="stage" data-stage="2">
+      <svg id="st2" viewBox="0 0 400 270" role="img" aria-label="A router joining two separate switched networks"></svg>
+      <p class="cap"><b>Problem:</b> a switch only knows devices on its own network, and one giant switched network for the whole world is impossible. <b>Fix:</b> a router, which joins separate networks and forwards packets between them by IP address. Each side of the router is its own network with its own range of addresses. The internet is many thousands of networks joined this way.</p>
+    </div>
+    <div class="stage" data-stage="3">
+      <svg id="st3" viewBox="0 0 400 330" role="img" aria-label="Home network: internet, ISP line, modem, router with Wi-Fi, and wired and wireless devices"></svg>
+      <p class="cap"><b>Problem:</b> the line coming into your house from the ISP is coax, a phone line, or fiber, carrying a different signal from Ethernet. <b>Fix:</b> a modem (modulator-demodulator), which translates between that signal and Ethernet. The router behind it joins your home network to the ISP’s network. A Wi-Fi access point extends the home network over radio.</p>
+    </div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Device</th><th>Layer</th><th>What it does</th><th>Reads</th></tr></thead>
+    <tbody>
+      <tr><td>Cable or radio</td><td>1</td><td>Carries signals</td><td>Nothing</td></tr>
+      <tr><td>Modem</td><td>1</td><td>Converts between Ethernet and the ISP’s line (cable, DSL, or a fiber “ONT”)</td><td>Nothing; it only converts signals</td></tr>
+      <tr><td>Network card</td><td>1 and 2</td><td>Turns frames into signals; owns a MAC address</td><td>Destination MAC</td></tr>
+      <tr><td>Switch</td><td>2</td><td>Forwards frames between devices on one network</td><td>MAC addresses</td></tr>
+      <tr><td>Access point</td><td>2</td><td>Bridges Wi-Fi devices onto the wired network</td><td>MAC addresses</td></tr>
+      <tr><td>Router</td><td>3</td><td>Forwards packets between networks; at home, also does NAT</td><td>IP addresses (and ports, for NAT)</td></tr>
+    </tbody>
+  </table></div>
+  <p>The box an ISP gives you is often all of these in one case: modem, router, a four-port switch, and a Wi-Fi access point. They are still separate functions inside.</p>
+  <figure class="fig">
+    <svg id="gwSvg" viewBox="0 0 400 272" role="img" aria-label="Inside an ISP gateway box: the ISP line enters the modem, which connects to the router; the router connects to a Wi-Fi radio and a switch chip with four LAN ports"></svg>
+    <figcaption>Outbound traffic goes right to left: a LAN port or the Wi-Fi radio, then the router, which swaps in the public address (lesson 14), then the modem, which turns the frames into the ISP’s signal. If your ISP gives you a separate modem, the right-hand three parts are your own router.</figcaption>
+  </figure>
+</section>
+
+<section class="lesson" id="mac">
+  <h3><span class="n">6</span>MAC addresses</h3>
+  <p class="q">What’s a MAC address?</p>
+  <p>Every network interface, meaning each Ethernet port and each Wi-Fi radio, has a MAC (Media Access Control) address. It is 48 bits long, written as six pairs of hexadecimal digits.</p>
+  <div class="fig">
+    <div class="bytes" aria-label="Example MAC address 3C:22:FB:9A:41:07"><span class="oui">3C</span><span class="oui">22</span><span class="oui">FB</span><span class="nic">9A</span><span class="nic">41</span><span class="nic">07</span></div>
+    <p class="cap"><span style="color:var(--l2);font-weight:600">First three bytes:</span> the manufacturer’s ID, assigned by IEEE. <span style="font-weight:600">Last three:</span> picked by the manufacturer for that one interface.</p>
+  </div>
+  <p>Data on a local link travels in <b>frames</b>, and every frame starts with a destination MAC and a source MAC. A network card reads the destination of every frame that reaches it. If it matches its own address, or is the broadcast address <code>FF:FF:FF:FF:FF:FF</code>, the card passes the frame up to the operating system. Otherwise it throws it away.</p>
+  <figure class="fig">
+    <svg id="macSvg" viewBox="0 0 400 222" role="img" aria-label="Ethernet frame layout with destination MAC first, and a card keeping frames addressed to it or to the broadcast address while discarding others"></svg>
+    <figcaption>The destination comes first so a card can decide after six bytes whether the rest of the frame is for it.</figcaption>
+  </figure>
+  <p>A MAC address only has meaning on the local network. When a router forwards your data onward, it builds a brand-new frame with new MAC addresses for the next link. Your laptop’s MAC never reaches the website you visit.</p>
+  <p>The address is set at the factory, but software can override it. Phones and recent laptops now use a random “private” MAC for each Wi-Fi network they join, so the hardware address can’t be used to track a device from one network to another.</p>
+</section>
+
+<section class="lesson" id="switch">
+  <h3><span class="n">7</span>What a switch physically does</h3>
+  <p class="q">What does a network switch physically do?</p>
+  <p>A switch is a row of ports wired to a dedicated chip that does one job very fast. When a signal arrives on a port, the switch:</p>
+  <ol>
+    <li>Converts the signal back into a frame stored in memory.</li>
+    <li>Checks the frame’s checksum and drops it if it was damaged in transit.</li>
+    <li>Records the frame’s <em>source</em> MAC and the port it arrived on. This is how it learns where each device is.</li>
+    <li>Looks up the <em>destination</em> MAC in that table.</li>
+    <li>Sends the frame out the one matching port. If the destination isn’t in the table yet, it sends a copy out every other port (flooding). The right device answers, and the switch learns where it is.</li>
+  </ol>
+  <p>Here is that sequence inside the box, for one frame from PC A to PC C.</p>
+  <figure class="fig">
+    <svg id="swInSvg" viewBox="0 0 400 272" role="img" aria-label="A switch with its cover off: four ports, each with a PHY chip, wired to a central switch chip with a frame buffer and a MAC table"></svg>
+    <p class="stepText" id="swInText" aria-live="polite"></p>
+    <div class="btns"><button class="b" id="swInPrev">Previous</button><button class="b" id="swInNext">Next step</button><span class="cap" id="swInCount" style="align-self:center;margin:0"></span></div>
+  </figure>
+  <p>Try it with more frames. The table starts empty.</p>
+  <div class="fig">
+    <div class="sim">
+      <div><svg id="swSvg" viewBox="0 0 360 260" role="img" aria-label="A switch with four computers A, B, C, D on ports 1 to 4"></svg></div>
+      <div>
+        <div class="btns" id="swBtns" role="group" aria-label="Send a frame"></div>
+        <div class="tbl narrow" style="margin:6px 0"><table class="mt"><thead><tr><th>MAC address</th><th>Port</th></tr></thead><tbody id="swTable"><tr><td colspan="2" style="color:var(--muted);font-family:var(--sans)">Empty</td></tr></tbody></table></div>
+      </div>
+    </div>
+    <div class="log" id="swLog" aria-live="polite">Pick a frame to send.</div>
+  </div>
+  <p>Each port is its own full-duplex link, so A can talk to C while B talks to D, with no interference. An older device called a hub simply repeated every signal out every port, so all devices shared one channel and collided, much like Wi-Fi still does.</p>
+  <p>A basic switch never changes the frame and pays no attention to IP addresses. It works entirely at layer 2.</p>
+</section>
+
+<!-- ============ PART 3 ============ -->
+<div class="partHead"><p>Part 3</p><h2>Between networks</h2></div>
+
+<section class="lesson" id="ip">
+  <h3><span class="n">8</span>IP addresses</h3>
+  <p class="q">What is the purpose of IP addresses, and how is a MAC address different?</p>
+  <p>MAC addresses work within one network but can’t carry data across the internet. A MAC address is flat: it tells you who made the card, not where the card is. A router forwarding by MAC would need a list of every device on Earth and would have to update it each time someone carried a laptop to a new building.</p>
+  <p>An IP address is based on location. It has two parts: a <b>network part</b> that identifies which network the device is on, and a <b>host part</b> that identifies the device within that network. Routers only need to know how to reach networks, not individual devices, the same way a mail sorting center only needs the ZIP code until the letter reaches the local post office.</p>
+  <div class="fig">
+    <div class="bytes" aria-label="IPv4 address 192.168.1.23"><span style="border-color:var(--l3);background:color-mix(in srgb,var(--l3) 14%,transparent)">192</span><span style="border-color:var(--l3);background:color-mix(in srgb,var(--l3) 14%,transparent)">168</span><span style="border-color:var(--l3);background:color-mix(in srgb,var(--l3) 14%,transparent)">1</span><span style="border-color:var(--l4);background:color-mix(in srgb,var(--l4) 12%,transparent)">23</span></div>
+    <p class="cap">An IPv4 address is four bytes, each written as a number from 0 to 255. On a typical home network, <span style="color:var(--l3);font-weight:600">192.168.1</span> is the network and <span style="color:var(--l4);font-weight:600">23</span> is this device. The subnet mask (next lesson) is what defines where that split falls.</p>
+  </div>
+  <figure class="fig">
+    <svg id="ipSvg" viewBox="0 0 400 296" role="img" aria-label="A router uses the network part 192.168.1 to pick the right network; inside that network the host part 23 picks the device"></svg>
+    <figcaption>The router only needs one entry for each network, however many devices are on it. Only the last step, inside the network, uses the host part.</figcaption>
+  </figure>
+  <p>A device usually gets its IP address when it joins a network, through DHCP. It broadcasts “I need an address,” and the router replies with four things: an IP address to use, the subnet mask, the router’s own address (the default gateway), and a DNS server. Join a different network and you get a different IP address.</p>
+  <h4>What a DHCP server is</h4>
+  <p>A DHCP (Dynamic Host Configuration Protocol) server is a program that hands out IP addresses on one network. It holds a pool of free addresses, such as <span class="mono">192.168.1.2</span> to <span class="mono">192.168.1.254</span>, and a list of which device has which one. At home the DHCP server runs inside the router. In an office it is often a separate server.</p>
+  <p>A new device has no address yet, so it can’t send a normal packet to anyone. It broadcasts to every device on the link instead, and only the DHCP server answers. The exchange takes four messages:</p>
+  <figure class="fig">
+    <svg id="dhcpSvg" viewBox="0 0 400 236" role="img" aria-label="DHCP exchange: the laptop broadcasts Discover, the router offers an address, the laptop requests it, the router acknowledges with the lease details"></svg>
+    <figcaption>Discover, Offer, Request, Acknowledge. The Request is a separate step because a network can have more than one DHCP server, and the device has to say which offer it accepted.</figcaption>
+  </figure>
+  <p>The address is a <b>lease</b>, usually for a day or so at home. The device renews it about halfway through, so a device that stays connected keeps the same address. When a lease runs out without renewal, the address goes back into the pool. You can also set a <b>reservation</b> in the router so a printer or server always gets the same address.</p>
+  <p>If no DHCP server answers, the device gives itself an address starting with <span class="mono">169.254</span>. It can then reach other devices on the same link but nothing else. Seeing a 169.254 address is a sign that the device never heard back from a DHCP server.</p>
+  <p>Your ISP runs DHCP servers too. That is how your router gets its public address on the WAN side (lesson 14).</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>MAC address</th><th>IP address</th></tr></thead>
+    <tbody>
+      <tr><td><b>Layer</b></td><td>2 (link)</td><td>3 (internet)</td></tr>
+      <tr><td><b>Example</b></td><td class="mono">3C:22:FB:9A:41:07</td><td class="mono">192.168.1.23</td></tr>
+      <tr><td><b>Size</b></td><td>48 bits</td><td>32 bits (IPv4) or 128 bits (IPv6)</td></tr>
+      <tr><td><b>Assigned by</b></td><td>The manufacturer (or randomized by the OS)</td><td>The network you join, usually by DHCP</td></tr>
+      <tr><td><b>Structure</b></td><td>Flat: maker plus serial</td><td>Hierarchical: network plus host</td></tr>
+      <tr><td><b>Reach</b></td><td>One local link</td><td>End to end across the internet</td></tr>
+      <tr><td><b>During one trip</b></td><td>Replaced at every router</td><td>Stays the same (except at NAT)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">Both are needed. The <span style="color:var(--l3);font-weight:600">IP address</span> names the final destination. The <span style="color:var(--l2);font-weight:600">MAC address</span> names the next device on the current link.</div>
+</section>
+
+<section class="lesson" id="subnet">
+  <h3><span class="n">9</span>Subnet masks</h3>
+  <p class="q">What is network masking?</p>
+  <p>For every packet, your device has to decide one thing: is the destination on my own network, so I can deliver it directly, or is it somewhere else, so I hand it to the router? The subnet mask answers that.</p>
+  <p>A mask marks which bits of an address are the network part. <code>255.255.255.0</code> in binary is 24 ones followed by 8 zeros, meaning the first 24 bits are the network and the last 8 identify the host. The short way to write this is <code>/24</code>, the count of network bits.</p>
+  <p>Two addresses are on the same network if their network bits match. The device keeps only the network bits of its own address and of the destination (a bitwise AND with the mask) and compares the results. Equal means deliver locally. Different means send to the default gateway.</p>
+  <div class="calc">
+    <label for="ipIn">Your device’s address</label>
+    <input type="text" id="ipIn" value="192.168.1.23" inputmode="decimal" autocomplete="off" spellcheck="false">
+    <label for="pfx">Prefix length: <b id="pfxOut" class="mono">/24</b> <span class="mono" id="maskOut" style="color:var(--muted)">255.255.255.0</span></label>
+    <input type="range" id="pfx" min="8" max="30" value="24">
+    <div class="scroll"><div id="bitsMine"></div><div id="bitsMask"></div></div>
+    <dl class="res" id="calcRes"></dl>
+    <label for="ip2">Destination to test</label>
+    <input type="text" id="ip2" value="192.168.1.200" inputmode="decimal" autocomplete="off" spellcheck="false">
+    <div class="scroll"><div id="bitsOther"></div></div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <p class="cap">Try a destination of <code>192.168.2.5</code>, then drag the prefix to /16 and watch it become local.</p>
+  </div>
+  <p>In a /24 network there are 256 addresses, but the first (all host bits 0) names the network itself and the last (all host bits 1) is the broadcast address, which leaves 254 for devices. Organizations split large blocks into smaller ones by lengthening the prefix, which is what “subnetting” means. If a device has the wrong mask, it will think nearby machines are remote, or remote ones are nearby, and fail to reach them.</p>
+  <h4>Private address ranges</h4>
+  <p>Three blocks are reserved for private networks and are never routed on the public internet: <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, and <code>192.168.0.0/16</code>. That is why millions of homes can all use <code>192.168.1.x</code> at once. It also means those addresses must be swapped for a public one before traffic leaves the house, which is lesson 14.</p>
+</section>
+
+<section class="lesson" id="routing">
+  <h3><span class="n">10</span>Routers, ARP, and hops</h3>
+  <p class="q">How does a message find its way to the right computer each time?</p>
+  <p>When the destination is outside your subnet, your laptop sends the packet to the default gateway. To put the packet in a frame, it needs the router’s MAC address, which it gets with ARP (Address Resolution Protocol). It broadcasts “Who has 192.168.1.1? Tell 192.168.1.23,” and the router replies with its MAC. The laptop caches the answer for a few minutes.</p>
+  <p>Each router keeps a routing table: a list of networks and where to send packets for each. When several entries match, it uses the most specific one. A home router’s table is tiny:</p>
+  <div class="tbl narrow"><table>
+    <thead><tr><th>Destination network</th><th>Send to</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">192.168.1.0/24</td><td>LAN ports, delivered directly</td></tr>
+      <tr><td class="mono">0.0.0.0/0 <span style="font-family:var(--sans);color:var(--muted)">(everything else)</span></td><td>The ISP’s router, out the WAN port</td></tr>
+    </tbody>
+  </table></div>
+  <p>Routers in the internet core hold around a million entries. They learn them from neighboring networks through BGP (Border Gateway Protocol), in which each network announces the address blocks it can reach.</p>
+  <figure class="fig">
+    <svg id="hopSvg" viewBox="0 0 400 170" role="img" aria-label="A packet crossing four links; the IP destination stays the same while each link uses a new frame"></svg>
+    <figcaption>One IP packet, four separate frames. Each router strips off the incoming frame, reads the IP destination, checks its table, and wraps the packet in a new frame for the next link.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Link</th><th>Frame from</th><th>Frame to</th><th>IP source</th><th>IP destination</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Laptop</td><td>Home router</td><td class="mono">192.168.1.23</td><td class="mono">203.0.113.10</td></tr>
+      <tr><td>2</td><td>Home router</td><td>ISP router</td><td class="mono"><span class="chg">198.51.100.7</span></td><td class="mono">203.0.113.10</td></tr>
+      <tr><td>3</td><td>ISP router</td><td>Backbone router</td><td class="mono">198.51.100.7</td><td class="mono">203.0.113.10</td></tr>
+      <tr><td>4</td><td>Backbone router</td><td>Server</td><td class="mono">198.51.100.7</td><td class="mono">203.0.113.10</td></tr>
+    </tbody>
+  </table></div>
+  <p>The highlighted change on link 2 is NAT, covered in lesson 14. Apart from that, the IP addresses stay fixed and only the frames change.</p>
+  <p>Every packet also carries a hop limit (TTL). Each router subtracts one, and a packet that reaches zero is discarded. This keeps a packet caught in a routing loop from circling forever. The <code>traceroute</code> tool uses it to list each router on the path.</p>
+  <div class="key">A packet doesn’t find its destination in one step. At every router, the destination IP is matched against a table and the packet moves one link closer. No single device knows the whole path; each only knows the next step.</div>
+</section>
+
+<section class="lesson" id="ipv6">
+  <h3><span class="n">11</span>IPv4 and IPv6</h3>
+  <p class="q">What’s IPv4 vs IPv6?</p>
+  <p>IPv4 addresses are 32 bits, enough for about 4.3 billion addresses. That seemed like plenty in 1981. The central pool ran out in 2011. NAT (lesson 14) stretched IPv4 by letting a whole household share one public address.</p>
+  <p>IPv6 uses 128 bits, about 3.4 × 10<sup>38</sup> addresses. Each square below is one bit.</p>
+  <div class="fig">
+    <p class="cap" style="margin:0">IPv4: 32 bits</p>
+    <div class="cells c4" id="cells4"></div>
+    <p class="cap" style="margin:0">IPv6: 128 bits</p>
+    <div class="cells c6" id="cells6"></div>
+    <p class="cap">Every bit added doubles the address count. IPv6 has 96 more bits than IPv4.</p>
+  </div>
+  <p>IPv6 addresses are written as eight groups of four hex digits. Leading zeros in a group can be dropped, and one run of all-zero groups can be replaced with <code>::</code>. So <code>2001:0db8:0000:0000:0000:ff00:0042:8329</code> shortens to <code>2001:db8::ff00:42:8329</code>.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>IPv4</th><th>IPv6</th></tr></thead>
+    <tbody>
+      <tr><td><b>Address size</b></td><td>32 bits</td><td>128 bits</td></tr>
+      <tr><td><b>Typical home</b></td><td>One public address shared by every device through NAT</td><td>A block of addresses; each device gets its own public address</td></tr>
+      <tr><td><b>Getting an address</b></td><td>DHCP</td><td>Usually the device builds its own from the prefix the router advertises (SLAAC), or DHCPv6</td></tr>
+      <tr><td><b>Finding a neighbor’s MAC</b></td><td>ARP broadcasts</td><td>Neighbor Discovery</td></tr>
+      <tr><td><b>Header</b></td><td>Variable length, has a checksum</td><td>Fixed 40 bytes, no checksum, simpler for routers</td></tr>
+      <tr><td><b>Inbound protection</b></td><td>NAT blocks unsolicited connections as a side effect</td><td>The router’s firewall blocks unsolicited connections by default</td></tr>
+    </tbody>
+  </table></div>
+  <p>The two versions can’t talk to each other directly. Most networks run both side by side (dual stack), and devices prefer IPv6 when both ends support it. Close to half of the traffic reaching large services such as Google now uses IPv6, and several mobile carriers run IPv6-only networks with a translator for sites that are still IPv4-only.</p>
+</section>
+
+<!-- ============ PART 4 ============ -->
+<div class="partHead"><p>Part 4</p><h2>Conversations</h2></div>
+
+<section class="lesson" id="ports">
+  <h3><span class="n">12</span>Ports</h3>
+  <p class="q">What’s a network port, and what’s the significance of a home IP address versus opened ports?</p>
+  <p>An IP address gets a packet to the right machine. But one machine runs many network programs at once: browser tabs, a music app, a backup service. The port number gets each packet to the right program.</p>
+  <p>A port is not a physical thing. It is a 16-bit number, 0 to 65,535, in the TCP or UDP header. A program that wants to receive connections asks the operating system to <em>listen</em> on a port, and the OS hands it every arriving packet with that destination port number.</p>
+  <div class="fig">
+    <p class="cap" style="margin-top:0">A web server at <span class="mono">203.0.113.10</span>:</p>
+    <div class="doors">
+      <div class="door"><b>443</b><span>Web server (HTTPS), listening</span></div>
+      <div class="door"><b>80</b><span>Web server (HTTP), listening; redirects to 443</span></div>
+      <div class="door"><b>22</b><span>SSH remote login, listening</span></div>
+      <div class="door closed"><b>3389</b><span>Nothing listening; packets rejected</span></div>
+    </div>
+    <p class="cap">Same IP address, four ports. A packet to <span class="mono">203.0.113.10:443</span> goes to the web server program; one to <span class="mono">:22</span> goes to SSH.</p>
+  </div>
+  <p>Servers listen on well-known numbers so clients know where to connect: 443 for HTTPS, for example. The client side picks a random temporary port for itself, such as 52814, so replies come back to the right browser tab. Each connection is identified by five values: protocol, source IP, source port, destination IP, and destination port. That is how one server keeps thousands of visitors on port 443 separate.</p>
+  <figure class="fig">
+    <svg id="portSvg" viewBox="0 0 400 236" role="img" aria-label="Two browser tabs with different client ports both connect to port 443 on a server; a scanner's packet to closed port 3389 is rejected"></svg>
+    <figcaption>Both tabs use the same server port. The server tells them apart by their client ports, 52814 and 52815. Nothing listens on 3389, so that packet is rejected.</figcaption>
+  </figure>
+  <div class="tbl narrow"><table>
+    <thead><tr><th>Port</th><th>Usual service</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">22</td><td>SSH (remote shell)</td></tr>
+      <tr><td class="mono">25, 587</td><td>Email sending (SMTP)</td></tr>
+      <tr><td class="mono">53</td><td>DNS</td></tr>
+      <tr><td class="mono">80</td><td>HTTP (unencrypted web)</td></tr>
+      <tr><td class="mono">443</td><td>HTTPS (web over TLS), and HTTP/3 over UDP</td></tr>
+      <tr><td class="mono">3389</td><td>Windows Remote Desktop</td></tr>
+      <tr><td class="mono">51820</td><td>WireGuard VPN (common default)</td></tr>
+    </tbody>
+  </table></div>
+  <h4>Your public IP versus open ports</h4>
+  <p>Your home’s public IP address belongs to your router. Anyone on the internet can send packets to it, and automated scanners probe every public IPv4 address all the time. What happens to those packets depends on ports.</p>
+  <p>By default, a home router only lets an inbound packet through if it is a reply to a connection something inside the house started. Everything else is dropped. Nothing in your house is reachable from outside.</p>
+  <p>“Opening a port,” or port forwarding, adds a permanent rule: send inbound traffic on public port X to this internal device and port. For example, public 25565 to <span class="mono">192.168.1.50:25565</span> for a game server. That program is now reachable by the entire internet, so it has to be kept patched and protected with good authentication. UPnP lets devices create these rules on their own, which is convenient and harder to keep track of.</p>
+  <div class="key">The public IP says which house. The forwarded ports say which doors are unlocked, and which room each one leads to.</div>
+</section>
+
+<section class="lesson" id="tcp">
+  <h3><span class="n">13</span>TCP, UDP, and “TCP/IP”</h3>
+  <p class="q">What’s TCP/IP?</p>
+  <p>IP is best effort. Packets can arrive out of order, arrive twice, or not arrive at all, and IP does nothing about it. The transport layer decides how to handle that, and there are two main choices.</p>
+  <h4>TCP: reliable, ordered streams</h4>
+  <p>TCP sets up a connection with a three-way handshake, numbers every byte it sends, and expects the receiver to acknowledge what arrived. Anything not acknowledged in time is sent again. The receiver puts the pieces back in order before handing them to the program. TCP also slows down when it detects congestion, so millions of connections share the internet without collapsing it. The program sees a clean, complete stream of data.</p>
+  <figure class="fig">
+    <svg id="tcpSvg" viewBox="0 0 400 382" role="img" aria-label="TCP sequence: handshake, data, a lost segment, and its retransmission"></svg>
+    <figcaption>Time runs downward. The handshake takes one round trip before data can flow. When a segment is lost, the sender’s timer expires (or it sees repeated acknowledgments) and it sends the segment again.</figcaption>
+  </figure>
+  <h4>UDP: send and forget</h4>
+  <p>UDP adds only port numbers, a length, and a checksum to IP. No connection, no acknowledgments, no resending. That makes it lighter and avoids waiting on lost data, which suits uses where late data is useless anyway: DNS lookups, voice and video calls, online games. QUIC, the protocol under HTTP/3, runs on UDP and builds its own reliability and encryption on top.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>TCP</th><th>UDP</th></tr></thead>
+    <tbody>
+      <tr><td><b>Setup</b></td><td>Handshake before data</td><td>None</td></tr>
+      <tr><td><b>Lost data</b></td><td>Detected and resent</td><td>Gone, unless the app handles it</td></tr>
+      <tr><td><b>Order</b></td><td>Guaranteed</td><td>Not guaranteed</td></tr>
+      <tr><td><b>Overhead</b></td><td>20+ byte header, waiting on acknowledgments</td><td>8 byte header</td></tr>
+      <tr><td><b>Used for</b></td><td>Web pages, email, file transfer, SSH</td><td>DNS, calls, games, streaming, QUIC</td></tr>
+    </tbody>
+  </table></div>
+  <h4>So what is “TCP/IP”?</h4>
+  <p>It is the name for the internet’s whole family of protocols, taken from its two central ones. Vint Cerf and Bob Kahn published the design in 1974, and ARPANET switched to it on January 1, 1983. The family includes TCP and IP plus UDP, ICMP (used by <code>ping</code>), ARP, DHCP, DNS, and the rest of what this page covers.</p>
+</section>
+
+<section class="lesson" id="nat">
+  <h3><span class="n">14</span>Crossing the home router (NAT)</h3>
+  <p class="q">How do messages get from the public internet into the home network, where all the IP addresses are different?</p>
+  <p>The modem doesn’t change any addresses. It only converts between the ISP’s signal and Ethernet. The address change happens in the router, through Network Address Translation. Your laptop’s private address (<span class="mono">192.168.1.23</span>) can’t be used on the internet, so the router swaps in its own public address on the way out and swaps it back on the way in. Step through one request and its reply:</p>
+  <div class="fig">
+    <div class="path" id="natPath"></div>
+    <div class="pkt" id="natPkt"></div>
+    <p class="stepText" id="natText" aria-live="polite"></p>
+    <h4 style="margin-top:6px">Router’s NAT table</h4>
+    <div class="tbl narrow" style="margin:6px 0"><table class="mt"><thead><tr><th>Public port</th><th>Inside device</th><th>Remote end</th></tr></thead><tbody id="natTable"></tbody></table></div>
+    <div class="btns"><button class="b" id="natPrev">Previous</button><button class="b" id="natNext">Next step</button><span class="cap" id="natCount" style="align-self:center;margin:0"></span></div>
+  </div>
+  <p>From the outside, every device in your house appears to be one IP address. The router tells their connections apart by the public port it assigned to each one. Inside the house, the final delivery to the laptop uses the laptop’s MAC address, through the router’s switch ports or its Wi-Fi radio.</p>
+  <p>Many ISPs now do this a second time on their own equipment (carrier-grade NAT). If your router’s WAN address falls in <span class="mono">100.64.0.0</span> to <span class="mono">100.127.255.255</span>, your router is itself behind the ISP’s NAT, and port forwarding on your router alone won’t make a service reachable from the internet.</p>
+  <h4>How many IP addresses does a home have?</h4>
+  <p>Usually one public IPv4 address, and it belongs to the router, not the modem.</p>
+  <ul>
+    <li><b>The modem</b> has no address on the path your traffic takes. It only converts signals and passes frames through. Many cable modems do have a small address of their own for a status page, often <span class="mono">192.168.100.1</span>, and the ISP gives them a private management address so it can monitor and update them. Your data uses neither.</li>
+    <li><b>The router</b> has two: the public address on its WAN port (<span class="mono">198.51.100.7</span> here), which the ISP’s DHCP server assigns, and a private one on its LAN side (<span class="mono">192.168.1.1</span>). If the ISP gave you one box that is modem and router together, those two addresses belong to the router part.</li>
+    <li><b>The public address can change.</b> Most home plans give a dynamic address, which often stays the same for weeks or months but can change after an outage or a new modem. A static address that never changes usually costs extra.</li>
+    <li><b>IPv6 is different.</b> The ISP gives the router a whole block of IPv6 addresses (often a /56 or /64), and each device makes its own public IPv6 address from it. A “what is my IP” site reached over IPv6 shows an address unique to that device.</li>
+    <li><b>With carrier-grade NAT</b>, the router’s WAN address is a <span class="mono">100.64.x.x</span> address and the public IPv4 address is shared with other customers.</li>
+  </ul>
+  <h4>Why “what is my IP” sites don’t show a port</h4>
+  <p>The site does receive your port. Every packet carries a source port, and the server needs it to send the reply. But that port identifies one connection, not your home.</p>
+  <figure class="fig">
+    <svg id="myipSvg" viewBox="0 0 400 214" role="img" aria-label="Three connections from one home leave through the router with the same public IP and three different public ports"></svg>
+    <figcaption>Every connection from the house gets the same public IP and its own public port. Reload the page and the router picks a new port again.</figcaption>
+  </figure>
+  <p>The router picks a public port for each new connection and forgets it a short time after the connection closes. Reload the page and you will probably arrive from a different port. The port also can’t be used to reach you later, because once the NAT entry is gone the router drops anything sent to it. The IP address is the part that stays the same and identifies your network, so that is what these sites show. Some network diagnostic sites do display the port as well.</p>
+  <p>Behind carrier-grade NAT, the port matters more: many customers share one public IP, so the ISP records which customer had which ports at what time.</p>
+</section>
+
+<section class="lesson" id="dns">
+  <h3><span class="n">15</span>DNS</h3>
+  <p class="q">What’s DNS?</p>
+  <p>People use names. IP needs numbers. The Domain Name System is a distributed directory that turns names like <span class="mono">example.com</span> into addresses like <span class="mono">203.0.113.10</span>. No single server holds every name. Instead, responsibility is split by the dots in the name, read right to left.</p>
+  <figure class="fig">
+    <svg id="dnsSvg" viewBox="0 0 400 280" role="img" aria-label="DNS lookup: laptop asks a resolver, which asks the root, the .com servers, and the domain’s own server"></svg>
+    <figcaption>The resolver does the legwork. Your device asks one question and gets one answer.</figcaption>
+  </figure>
+  <ol>
+    <li>Your device asks its configured <b>resolver</b> (from DHCP: usually your router or ISP, or a public one like 1.1.1.1 or 8.8.8.8).</li>
+    <li>If the resolver doesn’t have the answer cached, it asks a <b>root server</b>, which replies with the servers for <span class="mono">.com</span>.</li>
+    <li>It asks a <b>.com server</b>, which replies with the servers responsible for <span class="mono">example.com</span>.</li>
+    <li>It asks that <b>authoritative server</b>, which replies with the address.</li>
+    <li>The resolver returns the address to your device and caches it for as long as the record’s TTL allows, often minutes to hours. Most lookups are answered from cache in a few milliseconds.</li>
+  </ol>
+  <div class="tbl narrow"><table>
+    <thead><tr><th>Record</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">A</td><td>An IPv4 address</td></tr>
+      <tr><td class="mono">AAAA</td><td>An IPv6 address</td></tr>
+      <tr><td class="mono">CNAME</td><td>An alias pointing to another name</td></tr>
+      <tr><td class="mono">MX</td><td>The mail servers for the domain</td></tr>
+      <tr><td class="mono">TXT</td><td>Text, often used to prove domain ownership or set email policy</td></tr>
+      <tr><td class="mono">NS</td><td>Which servers are authoritative for the domain</td></tr>
+    </tbody>
+  </table></div>
+  <p>Classic DNS uses UDP port 53 without encryption, so anyone on the path can see, and potentially alter, which names you look up. DNS over HTTPS and DNS over TLS encrypt the query between your device and the resolver.</p>
+</section>
+
+<!-- ============ PART 5 ============ -->
+<div class="partHead"><p>Part 5</p><h2>Security</h2></div>
+
+<section class="lesson" id="tls">
+  <h3><span class="n">16</span>TLS and SSL</h3>
+  <p class="q">What’s TLS, what are the versions, and what’s SSL?</p>
+  <p>A packet passes through your Wi-Fi and a dozen or more routers owned by different companies. Any of them could read or change it. TLS (Transport Layer Security) protects a connection with three guarantees:</p>
+  <ul>
+    <li><b>Confidentiality:</b> the data is encrypted, and only the two endpoints can read it.</li>
+    <li><b>Integrity:</b> any change in transit is detected and the connection is dropped.</li>
+    <li><b>Authentication:</b> you are talking to the real <span class="mono">example.com</span>, proven by its certificate.</li>
+  </ul>
+  <p>HTTPS is ordinary HTTP sent inside TLS, usually on port 443. TLS sits between the application and TCP.</p>
+  <h4>The key problem</h4>
+  <p>Fast encryption ciphers such as AES need both sides to hold the same secret key. But the browser and server have never met, and everything they send can be observed. Diffie-Hellman key exchange solves this. Each side picks a private secret, sends a public value derived from it, then combines the other side’s public value with its own secret. Both arrive at the same key. Someone who saw only the public values can’t compute it.</p>
+  <figure class="fig">
+    <svg id="dhSvg" viewBox="0 0 400 250" role="img" aria-label="Paint mixing illustration of Diffie-Hellman key exchange"></svg>
+    <figcaption>The usual paint picture: mixing is easy, unmixing is impractical. Real TLS uses elliptic-curve math with the same property. An observer sees the common color and both mixtures, but not either secret.</figcaption>
+  </figure>
+  <h4>The TLS 1.3 handshake</h4>
+  <figure class="fig">
+    <svg id="tlsSvg" viewBox="0 0 400 330" role="img" aria-label="TLS 1.3 handshake sequence"></svg>
+    <figcaption>One round trip after the TCP handshake. The server signs the handshake with the private key that matches its certificate, which proves it owns the certificate and that nobody in the middle swapped the key shares.</figcaption>
+  </figure>
+  <p>Each connection makes a fresh key exchange (forward secrecy), so if a server’s private key is stolen later, previously recorded traffic still can’t be decrypted.</p>
+  <h4>SSL and the version history</h4>
+  <p>SSL (Secure Sockets Layer) was Netscape’s original protocol from the mid-1990s. When the IETF standards body took it over in 1999, it was renamed TLS. Every version of SSL is broken and disabled in modern software, but the name stuck: an “SSL certificate” today is a TLS certificate.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Version</th><th>Year</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>SSL 2.0</td><td>1995</td><td style="color:var(--bad)">Broken. Formally prohibited in 2011.</td></tr>
+      <tr><td>SSL 3.0</td><td>1996</td><td style="color:var(--bad)">Broken by the POODLE attack in 2014. Prohibited in 2015.</td></tr>
+      <tr><td>TLS 1.0</td><td>1999</td><td style="color:var(--bad)">Deprecated in 2021. Browsers refuse it.</td></tr>
+      <tr><td>TLS 1.1</td><td>2006</td><td style="color:var(--bad)">Deprecated in 2021. Browsers refuse it.</td></tr>
+      <tr><td>TLS 1.2</td><td>2008</td><td>Still widely used and safe when configured with modern ciphers.</td></tr>
+      <tr><td>TLS 1.3</td><td>2018</td><td style="color:var(--good)">Current. Faster handshake, removes weak options, forward secrecy always on.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="lesson" id="ca">
+  <h3><span class="n">17</span>Certificate authorities</h3>
+  <p class="q">What’s a CA?</p>
+  <p>Anyone can create a certificate that says “I am example.com.” What makes one trustworthy is who signed it.</p>
+  <p>A certificate holds the domain name, the server’s public key, validity dates, the issuer’s name, and the issuer’s digital signature over all of it. A signature can only be made with the issuer’s private key, but anyone can check it with the issuer’s public key.</p>
+  <p>A Certificate Authority is an organization that verifies you control a domain, typically by having you place a specific file on the web server or a specific DNS record, and then signs your certificate. Your operating system and browser ship with a list of around 100 to 150 root CAs they trust.</p>
+  <figure class="fig">
+    <svg id="caSvg" viewBox="0 0 400 310" role="img" aria-label="Chain of trust: root CA signs intermediate CA, which signs the site certificate"></svg>
+    <figcaption>The root’s private key is kept offline. Day-to-day signing is done by intermediates, so a compromised intermediate can be revoked without replacing the root in every device.</figcaption>
+  </figure>
+  <p>During the TLS handshake, the server sends its certificate and the intermediate. Your browser checks that each signature verifies with the key one level up, that the chain ends at a root already in its trust store, that the name matches the site, that the dates are current, and that the certificate hasn’t been revoked. Any failure produces the full-page warning.</p>
+  <p>Every publicly trusted certificate is also recorded in public Certificate Transparency logs, so a certificate issued by mistake or by an attacker can be spotted. Let’s Encrypt, a nonprofit CA, issues free certificates through an automated process and is behind a large share of the web’s certificates. Maximum certificate lifetimes are being cut in stages from 398 days down to 47 days by 2029, which pushes everyone toward automatic renewal.</p>
+</section>
+
+<section class="lesson" id="vpn">
+  <h3><span class="n">18</span>VPNs</h3>
+  <p class="q">How does a VPN work?</p>
+  <p>A VPN (virtual private network) builds an encrypted tunnel between your device and a VPN server. Your device takes each normal packet, encrypts all of it, including the original addresses, and places it inside a new packet addressed to the VPN server. The server decrypts it and sends the original packet on to its real destination, with the server’s own address as the source.</p>
+  <div class="fig env">
+    <div class="wrap w3"><div class="hdr"><b>Outer IP</b><span>192.168.1.23 → 192.0.2.50 (VPN server)</span></div>
+      <div class="wrap w4"><div class="hdr"><b>UDP</b><span>port 51820</span></div>
+        <div class="wrap wS"><div class="hdr"><b>Encrypted with the tunnel key</b></div>
+          <div class="wrap w3"><div class="hdr"><b>Inner IP</b><span>10.8.0.2 → 203.0.113.10</span></div>
+            <div class="wrap w4"><div class="hdr"><b>TCP</b><span>52814 → 443</span></div>
+              <div class="wrap w7">Your TLS-encrypted web request</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="cap" style="font-family:var(--sans)">The network you’re on sees only the outer header: traffic to one VPN server. The real destination is inside the encrypted part. The inner address 10.8.0.2 is the one the VPN assigned your device on its virtual network.</p>
+  </div>
+  <figure class="fig">
+    <svg id="vpnSvg" viewBox="0 0 400 172" role="img" aria-label="VPN tunnel from phone through café Wi-Fi and ISP to a VPN server, then to the website"></svg>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Who</th><th>Sees without a VPN</th><th>Sees with a VPN</th></tr></thead>
+    <tbody>
+      <tr><td>Café Wi-Fi and your ISP</td><td>Every site you connect to (and DNS lookups)</td><td>Only that you’re talking to a VPN server, and how much</td></tr>
+      <tr><td>VPN provider</td><td>Nothing</td><td>Every site you connect to, as your ISP did before</td></tr>
+      <tr><td>The website</td><td>Your public IP</td><td>The VPN server’s IP</td></tr>
+    </tbody>
+  </table></div>
+  <p>There are two common uses. A <b>privacy VPN</b> hides your traffic from the local network and makes you appear to be where the server is. A <b>remote-access VPN</b> puts the tunnel’s far end inside a private network, such as an office or your home, so your laptop gets an address on that network and can reach machines that aren’t exposed to the internet. Common protocols are WireGuard (modern, fast, UDP), IPsec, and OpenVPN.</p>
+  <p>A VPN doesn’t replace TLS. Past the VPN server, your traffic is only as protected as your connection to the site itself.</p>
+</section>
+
+<!-- ============ PART 6 ============ -->
+<div class="partHead"><p>Part 6</p><h2>All together</h2></div>
+
+<section class="lesson" id="journey">
+  <h3><span class="n">19</span>Loading one web page</h3>
+  <p>Everything above, in the order it happens when you type <span class="mono">https://example.com</span> on a laptop over Wi-Fi.</p>
+  <ol class="timeline">
+    <li><b>Join the network.</b><span class="tag tg2">link</span> The laptop joins Wi-Fi using the WPA password. DHCP gives it <span class="mono">192.168.1.23</span>, mask <span class="mono">/24</span>, gateway <span class="mono">192.168.1.1</span>, and a DNS server.</li>
+    <li><b>Look up the name.</b><span class="tag tg7">DNS</span><span class="tag tg4">UDP 53</span> The browser asks the resolver for <span class="mono">example.com</span> and gets back <span class="mono">203.0.113.10</span>.</li>
+    <li><b>Decide where to send it.</b><span class="tag tg3">IP</span> The mask shows <span class="mono">203.0.113.10</span> is not local, so the packet goes to the gateway. ARP supplies the router’s MAC address.</li>
+    <li><b>Open a TCP connection.</b><span class="tag tg4">TCP</span> SYN from port 52814 to port 443, SYN-ACK back, ACK.</li>
+    <li><b>Leave the house.</b><span class="tag tg3">NAT</span><span class="tag tg1">modem</span> The router rewrites the source to <span class="mono">198.51.100.7:40001</span> and records it. The modem converts the frames into the signal for the ISP’s cable or fiber.</li>
+    <li><b>Cross the internet.</b><span class="tag tg3">IP</span> Ten to twenty routers, each reading the destination IP, building a new frame, and lowering the TTL. <a href="#cross">Step through it below.</a></li>
+    <li><b>Set up TLS.</b><span class="tag tgS">TLS</span> Key shares are exchanged, the certificate chain is checked against a trusted root CA, and both sides derive the session key.</li>
+    <li><b>Send the request.</b><span class="tag tg7">HTTP</span> “GET /”, encrypted by TLS, inside TCP, inside IP, inside a Wi-Fi frame, as radio.</li>
+    <li><b>Come back in.</b><span class="tag tg3">NAT</span><span class="tag tg2">link</span> The reply reaches port 40001 on the router, which looks up its NAT table, rewrites the destination to <span class="mono">192.168.1.23:52814</span>, and transmits it over Wi-Fi to the laptop’s MAC address.</li>
+    <li><b>Render.</b><span class="tag tg7">app</span> The browser decrypts the page, finds dozens of images and scripts, and repeats steps 2 to 9 for each, reusing open connections where possible. All of this usually takes well under a second.</li>
+  </ol>
+  <h4 id="cross" style="scroll-margin-top:calc(env(safe-area-inset-top,0px) + 56px)">Step 6 up close: crossing the internet</h4>
+  <p>No router knows the whole path. Each one makes one decision and passes the packet to the next. Every router repeats the same four steps:</p>
+  <ol>
+    <li>Throw away the incoming frame. Its MAC addresses only covered the link it just crossed.</li>
+    <li>Read the IP destination and look it up in its routing table. If several entries contain the address, use the most specific one, meaning the one with the longest prefix.</li>
+    <li>Lower the TTL by one.</li>
+    <li>Find the MAC address of the next router (with ARP, cached), wrap the packet in a new frame, and send it.</li>
+  </ol>
+  <p>What changes from router to router is the table. The pattern is <b>up, across, down</b>. Routers near the edges have small tables and a default route that points toward the core of their network, so traffic goes up. Core routers at the edge of each company have no default route. They hold the full internet table, about a million entries, learned through BGP from neighboring networks, and use it to pick which network to hand the packet to. That is the across part. Once inside the destination’s network, each router knows smaller and smaller blocks, so traffic goes down to the server.</p>
+  <div class="fig">
+    <svg id="crossSvg" viewBox="0 0 400 300" role="img" aria-label="A packet going up from a home router through the ISP, across a transit carrier, and down through the website host’s network to the server"></svg>
+    <p class="cap" id="xAt" style="margin-top:12px;font-weight:600;color:var(--ink)"></p>
+    <div class="tbl narrow" id="xTblWrap" style="margin:6px 0"><table class="mt"><thead><tr><th>Destination network</th><th>Send to</th><th>Contains 203.0.113.10?</th></tr></thead><tbody id="xTable"></tbody></table></div>
+    <div class="env" id="xEnv"></div>
+    <p class="stepText" id="xText" aria-live="polite"></p>
+    <div class="btns"><button class="b" id="xPrev">Previous</button><button class="b" id="xNext">Next step</button><span class="cap" id="xCount" style="align-self:center;margin:0"></span></div>
+  </div>
+  <p>A real trip has more routers than this, because each company passes the packet through several of its own routers in each tier. The reply is routed the same way in the other direction, by its own destination address, and doesn’t have to take the same path back.</p>
+</section>
+
+<section class="lesson" id="phone">
+  <h3><span class="n">20</span>The numbers on your phone</h3>
+  <p class="q">What’s the difference between phone number, MAC address, Bluetooth address, EID, IMEI, and ICCID?</p>
+  <p>Each one identifies a different thing: a radio in the hardware, the SIM chip, the SIM profile on it, or your account with the carrier.</p>
+  <div class="idgroups">
+    <div class="idg" style="border-top:4px solid var(--l1)">
+      <h5>The phone hardware</h5>
+      <dl>
+        <dt>IMEI<span>15 digits</span></dt>
+        <dd>Identifies the phone’s cellular radio to mobile networks. Carriers can block a stolen phone by its IMEI. Dual-SIM phones have two.</dd>
+        <dt>Wi-Fi MAC address<span>48 bits</span></dt>
+        <dd>Identifies the Wi-Fi radio on a local network, the same as a laptop’s. Phones use a random private address per network by default.</dd>
+        <dt>Bluetooth address<span>48 bits</span></dt>
+        <dd>Identifies the Bluetooth radio during pairing. Bluetooth Low Energy advertises rotating random addresses so the phone can’t be tracked.</dd>
+      </dl>
+    </div>
+    <div class="idg" style="border-top:4px solid var(--l2)">
+      <h5>The SIM chip</h5>
+      <dl>
+        <dt>EID<span>32 digits</span></dt>
+        <dd>Identifies the eSIM chip (eUICC) built into the phone. A carrier uses it to deliver an eSIM profile to that specific chip. It stays the same when you change carriers.</dd>
+      </dl>
+    </div>
+    <div class="idg" style="border-top:4px solid var(--l3)">
+      <h5>The SIM profile</h5>
+      <dl>
+        <dt>ICCID<span>19 to 20 digits, starts with 89</span></dt>
+        <dd>The serial number of a physical SIM card or an eSIM profile. A new SIM means a new ICCID.</dd>
+        <dt>IMSI<span>up to 15 digits</span></dt>
+        <dd>The subscriber identity stored on the SIM, beginning with country and carrier codes. This is what the network actually uses to authenticate you. Phones rarely display it.</dd>
+      </dl>
+    </div>
+    <div class="idg" style="border-top:4px solid var(--l7)">
+      <h5>Your account</h5>
+      <dl>
+        <dt>Phone number<span>MSISDN</span></dt>
+        <dd>The number people dial. The carrier’s database links it to your SIM’s IMSI. When you port the number to a new carrier, it gets linked to a new SIM.</dd>
+      </dl>
+    </div>
+  </div>
+  <p>Move a physical SIM card to another phone and the ICCID, IMSI, and phone number go with it. The IMEI, EID, Wi-Fi MAC, and Bluetooth address stay with the old phone.</p>
+</section>
+
+<footer>
+  <p>Addresses in the <span class="mono">192.0.2.x</span>, <span class="mono">198.51.100.x</span>, and <span class="mono">203.0.113.x</span> ranges, and <span class="mono">2001:db8::</span> in IPv6, are reserved for documentation, so the examples here never point at a real machine.</p>
+</footer>
+</main>
+<style>
+section.lesson p.cap{margin:10px 0 0}
+button.b:disabled{opacity:.45;cursor:default}
+.bx{background:color-mix(in srgb,var(--bad) 22%,transparent)!important;color:var(--bad)!important}
+.heroPath{stroke-dasharray:1200;stroke-dashoffset:0;animation:draw 1.8s ease-out both}
+@keyframes draw{from{stroke-dashoffset:1200}to{stroke-dashoffset:0}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/></marker>
+    <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--l3)"/></marker>
+    <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--l4)"/></marker>
+    <marker id="ahS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--sec)"/></marker>
+    <marker id="ah7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--l7)"/></marker>
+  </defs>
+</svg>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const T=(x,y,s,c='t',a='middle',st='')=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}"${st?` style="${st}"`:''}>${s}</text>`;
+const L=(x1,y1,x2,y2,c='wire',st='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"${st?` style="${st}"`:''}/>`;
+
+/* ---------- device icons ---------- */
+function dev(type,x,y,label,sub,sub2,side){
+  let g='',dy=32;
+  if(type==='pc'){g=`<rect x="${x-20}" y="${y-15}" width="40" height="26" rx="3" class="dev"/><rect x="${x-3}" y="${y+11}" width="6" height="5" class="devfill"/><rect x="${x-11}" y="${y+16}" width="22" height="3" rx="1" class="devfill"/>`;}
+  if(type==='laptop'){g=`<rect x="${x-17}" y="${y-14}" width="34" height="22" rx="2" class="dev"/><path d="M${x-23},${y+9} L${x+23},${y+9} L${x+20},${y+14} L${x-20},${y+14} Z" class="devfill"/>`;dy=30;}
+  if(type==='phone'){g=`<rect x="${x-10}" y="${y-17}" width="20" height="32" rx="4" class="dev"/><line x1="${x-4}" y1="${y+10}" x2="${x+4}" y2="${y+10}" class="ink" stroke-width="1.4"/>`;dy=30;}
+  if(type==='printer'){g=`<rect x="${x-12}" y="${y-17}" width="24" height="9" class="dev"/><rect x="${x-19}" y="${y-8}" width="38" height="18" rx="3" class="dev"/><rect x="${x-10}" y="${y+4}" width="20" height="10" class="dev"/>`;}
+  if(type==='switch'){g=`<rect x="${x-34}" y="${y-11}" width="68" height="22" rx="3" class="dev"/>`;for(let i=0;i<6;i++)g+=`<rect x="${x-26+i*9}" y="${y-2}" width="6" height="6" class="devfill"/>`;dy=27;}
+  if(type==='router'){g=`<line x1="${x-17}" y1="${y-10}" x2="${x-21}" y2="${y-26}" class="ink" stroke-width="2"/><line x1="${x+17}" y1="${y-10}" x2="${x+21}" y2="${y-26}" class="ink" stroke-width="2"/><rect x="${x-30}" y="${y-10}" width="60" height="20" rx="4" class="dev"/>`;for(let i=0;i<4;i++)g+=`<circle cx="${x-15+i*10}" cy="${y}" r="2.2" style="fill:var(--good)"/>`;dy=27;}
+  if(type==='modem'){g=`<rect x="${x-14}" y="${y-20}" width="28" height="40" rx="4" class="dev"/>`;for(let i=0;i<3;i++)g+=`<circle cx="${x}" cy="${y-9+i*9}" r="2.4" style="fill:var(--good)"/>`;dy=33;}
+  if(type==='server'){g=`<rect x="${x-18}" y="${y-20}" width="36" height="40" rx="3" class="dev"/>`;for(let i=0;i<3;i++)g+=`<line x1="${x-11}" y1="${y-10+i*10}" x2="${x+6}" y2="${y-10+i*10}" class="ink" stroke-width="1.4"/><circle cx="${x+11}" cy="${y-10+i*10}" r="1.8" style="fill:var(--good)"/>`;dy=33;}
+  if(type==='cloud'){g=`<path d="M${x-50},${y+16} C${x-72},${y+16} ${x-70},${y-10} ${x-48},${y-8} C${x-44},${y-28} ${x-14},${y-30} ${x-6},${y-14} C${x+6},${y-30} ${x+40},${y-26} ${x+40},${y-6} C${x+66},${y-8} ${x+66},${y+16} ${x+44},${y+16} Z" class="dev"/>`;g+=T(x,y+5,label,'tb');return g;}
+  if(side==='r'){
+    const lx=x+(type==='router'?40:24);
+    g+=T(lx,y-2,label,'tb','start'); if(sub)g+=T(lx,y+11,sub,'tm','start'); if(sub2)g+=T(lx,y+23,sub2,'tm','start');
+  } else if(side==='t'){
+    if(sub)g+=T(x,y-22,sub,'tm'); g+=T(x,y-(sub?34:22),label,'tb');
+  } else {
+    if(label)g+=T(x,y+dy,label,'tb'); if(sub)g+=T(x,y+dy+12,sub,'tm'); if(sub2)g+=T(x,y+dy+24,sub2,'tm');
+  }
+  return g;
+}
+
+/* ---------- hero ---------- */
+(function(){
+  const bits='0100100001101001'.split('').map(Number);
+  const x0=10,w=23.75,hi=30,lo=62;
+  let p=`M${x0},${bits[0]?hi:lo}`;
+  bits.forEach((b,i)=>{const y=b?hi:lo;const xs=x0+i*w;p+=` L${xs},${y} L${xs+w},${y}`;});
+  let s='';
+  for(let i=0;i<=16;i++)s+=L(x0+i*w,24,x0+i*w,68,'grid',i===8?'stroke-width:1.6;stroke:var(--muted)':'');
+  s+=T(x0+4*w,16,'H','tb')+T(x0+12*w,16,'i','tb');
+  s+=`<path d="${p}" class="heroPath" style="fill:none;stroke:var(--l1);stroke-width:2.6;stroke-linejoin:round"/>`;
+  bits.forEach((b,i)=>{s+=T(x0+i*w+w/2,86,b,'tm');});
+  $('heroWave').innerHTML=s;
+})();
+
+/* ---------- signals ---------- */
+(function(){
+  const bits=[1,0,1,1,0,0,1,0],x0=80,w=38;
+  let s='';
+  for(let i=0;i<=8;i++)s+=L(x0+i*w,20,x0+i*w,320,'grid','stroke-dasharray:2 4');
+  bits.forEach((b,i)=>{s+=T(x0+i*w+w/2,13,b,'tb');});
+  // copper
+  const hi=34,lo=78;let p=`M${x0},${bits[0]?hi:lo}`;
+  bits.forEach((b,i)=>{const y=b?hi:lo;p+=` L${x0+i*w},${y} L${x0+(i+1)*w},${y}`;});
+  s+=T(6,52,'Copper','tb','start')+T(6,66,'voltage','ts','start');
+    s+=`<path d="${p}" style="fill:none;stroke:var(--l1);stroke-width:2.6;stroke-linejoin:round"/>`;
+  // fiber
+  const o=110;
+  s+=T(6,o+52,'Fiber','tb','start')+T(6,o+66,'light pulses','ts','start');
+  bits.forEach((b,i)=>{const x=x0+i*w+4;
+    s+=b?`<rect x="${x}" y="${o+28}" width="${w-8}" height="44" rx="4" style="fill:var(--fiber);opacity:.85"/>`
+        :`<rect x="${x}" y="${o+28}" width="${w-8}" height="44" rx="4" style="fill:none;stroke:var(--line);stroke-width:1.4;stroke-dasharray:3 3"/>`;});
+  // radio
+  const r=220,yc=r+52;let q='';
+  bits.forEach((b,i)=>{const A=b?26:8;for(let k=0;k<=24;k++){const x=x0+i*w+k*w/24;const y=yc-A*Math.sin(2*Math.PI*2*k/24);q+=(q?' L':'M')+x.toFixed(1)+','+y.toFixed(1);}});
+  s+=T(6,r+46,'Radio','tb','start')+T(6,r+60,'wave size','ts','start');
+  s+=`<path d="${q}" style="fill:none;stroke:var(--radio);stroke-width:2"/>`;
+  $('sigSvg').innerHTML=s;
+})();
+
+/* ---------- media ---------- */
+(function(){
+  let s=T(10,14,'Twisted pair','tb','start');
+  let a='',b='';
+  for(let x=20;x<=380;x+=4){const y1=56+11*Math.sin(x/40*2*Math.PI),y2=56-11*Math.sin(x/40*2*Math.PI);a+=(a?' L':'M')+x+','+y1.toFixed(1);b+=(b?' L':'M')+x+','+y2.toFixed(1);}
+  s+=`<path d="${a}" style="fill:none;stroke:var(--l1);stroke-width:2.4"/><path d="${b}" style="fill:none;stroke:var(--ink);stroke-width:2.4;opacity:.55"/>`;
+  [170,250,320].forEach(x=>{s+=`<polyline points="${x},20 ${x+5},27 ${x-3},31 ${x+3},40" style="fill:none;stroke:var(--muted);stroke-width:1.6"/>`;});
+  s+=T(200,92,'Noise lands on both wires; subtracting them removes it','ts');
+  const o=120;
+  s+=`<rect x="10" y="${o+10}" width="380" height="80" rx="6" style="fill:var(--surface2);stroke:var(--line)"/>`;
+  s+=`<rect x="10" y="${o+30}" width="380" height="40" style="fill:var(--fiber);fill-opacity:.12;stroke:var(--fiber);stroke-width:1"/>`;
+  const pts=[[10,50],[40,31],[85,69],[130,31],[175,69],[220,31],[265,69],[310,31],[355,69],[390,48]].map(p=>p[0]+','+(o+p[1])).join(' ');
+  s+=`<polyline points="${pts}" style="fill:none;stroke:var(--fiber);stroke-width:2.2"/>`;
+  s+=T(16,o+23,'Cladding','ts','start')+T(16,o+64,'Core','ts','start');
+  s+=T(200,o+106,'Light reflects at the core boundary and stays inside','ts');
+  $('mediaSvg').innerHTML=s;
+})();
+
+/* ---------- build stages ---------- */
+(function(){
+  // stage 0
+  let s=L(110,90,290,90);
+  s+=`<rect x="172" y="82" width="56" height="16" rx="4" style="fill:var(--l2)"/>`+T(200,94,'frame','ts','middle','fill:var(--surface);font-weight:600');
+  s+=T(200,72,'Ethernet cable','ts');
+  s+=dev('pc',90,90,'PC A','10.0.0.1','MAC …:41:07')+dev('pc',310,90,'PC B','10.0.0.2','MAC …:8C:12');
+  $('st0').innerHTML=s;
+  // stage 1
+  s='';const sw=[200,135];
+  [[65,58],[335,58],[65,200],[335,200]].forEach(p=>{s+=L(sw[0],sw[1],p[0],p[1]);});
+  s+=dev('switch',200,135,'Switch');
+  s+=dev('pc',65,58,'PC A','192.168.1.10',null,'t')+dev('pc',335,58,'PC B','192.168.1.11',null,'t');
+  s+=dev('pc',65,200,'PC C','192.168.1.12')+dev('pc',335,200,'PC D','192.168.1.13');
+  $('st1').innerHTML=s;
+  // stage 2
+  $('st2').setAttribute('viewBox','0 0 400 285');
+  s=`<rect x="8" y="98" width="186" height="182" rx="8" class="zone"/><rect x="206" y="98" width="186" height="182" rx="8" class="zone"/>`;
+  s+=T(101,274,'Network 192.168.1.0/24','ts')+T(299,274,'Network 192.168.2.0/24','ts');
+  s+=L(200,50,100,140)+L(200,50,300,140);
+  [[50,212],[150,212]].forEach(p=>{s+=L(100,140,p[0],p[1]);});
+  [[250,212],[350,212]].forEach(p=>{s+=L(300,140,p[0],p[1]);});
+  s+=dev('router',200,46,'Router',null,null,'r');
+  s+=T(240,57,'joins the two networks','ts','start');
+  s+=dev('switch',100,140,'')+dev('switch',300,140,'');
+  s+=dev('pc',50,212,'PC A','192.168.1.10')+dev('pc',150,212,'PC B','192.168.1.11');
+  s+=dev('pc',250,212,'PC C','192.168.2.10')+dev('pc',350,212,'PC D','192.168.2.11');
+  $('st2').innerHTML=s;
+  // stage 3
+  s=`<rect x="8" y="205" width="384" height="134" rx="8" class="zone"/>`;
+  s+=T(200,333,'Your private network (LAN)','ts');
+  s+=T(16,150,'Public side','ts','start')+T(16,162,'(WAN)','ts','start');
+  s+=L(200,52,200,88,'wire','stroke:var(--l1);stroke-width:3');
+  s+=T(212,74,'ISP line: coax, DSL, or fiber','ts','start');
+  s+=L(200,128,200,172);
+  s+=T(190,154,'Ethernet','ts','end');
+  s+=L(200,190,55,256)+L(200,190,145,258);
+  s+=L(200,190,255,254,'wifi')+L(200,190,345,256,'wifi');
+  s+=T(312,222,'Wi-Fi','ts','middle','fill:var(--radio)');
+  s+=dev('cloud',200,30,'Internet');
+  s+=dev('modem',200,108,'Modem','signal ↔ Ethernet',null,'r');
+  s+=dev('router',200,180,'Router, switch, Wi-Fi','WAN 198.51.100.7','LAN 192.168.1.1','r');
+  s+=dev('pc',55,272,'Desktop','192.168.1.10')+dev('printer',145,272,'Printer','192.168.1.11');
+  s+=dev('phone',255,270,'Phone','192.168.1.23')+dev('laptop',345,270,'Laptop','192.168.1.24');
+  $('st3').setAttribute('viewBox','0 0 400 345');
+  $('st3').innerHTML=s;
+  document.querySelectorAll('#buildBtns button').forEach(b=>b.addEventListener('click',()=>{
+    const k=b.dataset.stage;
+    document.querySelectorAll('#buildBtns button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+    document.querySelectorAll('#build .stage').forEach(st=>st.classList.toggle('on',st.dataset.stage===k));
+  }));
+})();
+
+/* ---------- encapsulation ---------- */
+(function(){
+  const steps=[
+    ['Data','The browser’s request, written by the application. On its own it says nothing about where it should go. (In practice TLS would encrypt it first; see lesson 16.)'],
+    ['Add TCP','TCP adds port numbers, which say which program on each end, and a sequence number so the receiver can put pieces in order and notice gaps. The result is called a segment.'],
+    ['Add IP','IP adds the source and destination IP addresses. These stay the same all the way to the server. The result is called a packet.'],
+    ['Add Ethernet','Ethernet adds MAC addresses for this one link, laptop to router, and a checksum at the end to detect damage. The result is called a frame.'],
+    ['Send as bits','The network card turns the frame into signals, one bit at a time. The receiver reverses every step: it rebuilds the frame, checks it, strips each header, and hands the data to the right program.']
+  ];
+  let k=0;
+  const btns=$('encBtns');
+  steps.forEach((st,i)=>{const b=document.createElement('button');b.className='b';b.textContent=st[0];b.addEventListener('click',()=>{k=i;draw();});btns.appendChild(b);});
+  const payload='GET /index.html HTTP/1.1';
+  function draw(){
+    let h=`<div class="wrap w7">GET /index.html HTTP/1.1<br>Host: example.com</div>`;
+    if(k>=1)h=`<div class="wrap w4"><div class="hdr"><b>TCP header</b><span>src port 52814</span><span>dst port 443</span><span>seq 1</span></div>${h}</div>`;
+    if(k>=2)h=`<div class="wrap w3"><div class="hdr"><b>IP header</b><span>src 192.168.1.23</span><span>dst 203.0.113.10</span><span>TTL 64</span></div>${h}</div>`;
+    if(k>=3)h=`<div class="wrap w2"><div class="hdr"><b>Ethernet header</b><span>dst 9C:53:22:10:AA:01 (router)</span><span>src 3C:22:FB:9A:41:07 (laptop)</span></div>${h}<div class="hdr"><b>Trailer</b><span>checksum</span></div></div>`;
+    if(k>=4){let bits='';for(const c of ('\u009C\u0053\u0022\u0010\u00AA\u0001\u003C\u0022\u00FB\u009A\u0041\u0007E\u0000'+payload)){bits+=c.charCodeAt(0).toString(2).padStart(8,'0')+' ';}
+      h+=`<div class="bits">${bits}…</div>`;}
+    $('encView').innerHTML=h;
+    $('encCap').textContent=steps[k][1];
+    btns.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k?'true':'false'));
+  }
+  draw();
+})();
+
+/* ---------- switch simulator ---------- */
+(function(){
+  const hosts={A:{x:60,y:62,port:1,px:150,py:118,mac:'…:0A'},B:{x:300,y:62,port:2,px:210,py:118,mac:'…:0B'},C:{x:60,y:198,port:3,px:150,py:142,mac:'…:0C'},D:{x:300,y:198,port:4,px:210,py:142,mac:'…:0D'}};
+  let s='';
+  for(const n in hosts){const h=hosts[n];s+=`<line id="lnk${n}" x1="${h.x}" y1="${h.y}" x2="${h.px}" y2="${h.py}" class="lnk"/>`;}
+  s+=`<rect x="120" y="116" width="120" height="28" rx="4" class="dev"/>`+T(180,135,'Switch','tb');
+  for(const n in hosts){const h=hosts[n];s+=T(h.px+(h.px<180?-10:10),h.py+(h.py<130?-6:14),h.port,'ts','middle','font-weight:600');}
+  for(const n in hosts){const h=hosts[n];const top=h.y<130;
+    s+=dev('pc',h.x,h.y,'','')+(top?T(h.x,h.y-34,'PC '+n,'tb')+T(h.x,h.y-22,'MAC '+h.mac,'tm'):T(h.x,h.y+34,'PC '+n,'tb')+T(h.x,h.y+46,'MAC '+h.mac,'tm'));}
+  $('swSvg').innerHTML=s;
+  let table={};
+  const pairs=[['A','C'],['C','A'],['B','D'],['D','B'],['A','B']];
+  const btns=$('swBtns');
+  pairs.forEach(([a,b])=>{const e=document.createElement('button');e.className='b';e.textContent=`${a} to ${b}`;e.addEventListener('click',()=>send(a,b));btns.appendChild(e);});
+  const r=document.createElement('button');r.className='b';r.textContent='Clear table';r.addEventListener('click',()=>{table={};clearL();renderT();$('swLog').textContent='Table cleared. Pick a frame to send.';});btns.appendChild(r);
+  function clearL(){for(const n in hosts)$('lnk'+n).setAttribute('class','lnk');}
+  function renderT(){const keys=Object.keys(table).sort();$('swTable').innerHTML=keys.length?keys.map(k=>`<tr><td>${hosts[k].mac} (PC ${k})</td><td>${table[k]}</td></tr>`).join(''):'<tr><td colspan="2" style="color:var(--muted);font-family:var(--sans)">Empty</td></tr>';}
+  function send(a,b){
+    clearL();
+    const known=table[a]!==undefined;table[a]=hosts[a].port;
+    $('lnk'+a).setAttribute('class','lnk src');
+    let msg=`PC ${a} sends a frame to PC ${b}’s MAC. `+(known?`The switch already knew ${a} is on port ${hosts[a].port}. `:`The switch learns that ${a} is on port ${hosts[a].port}. `);
+    if(table[b]!==undefined){$('lnk'+b).setAttribute('class','lnk out');msg+=`${b} is in the table on port ${table[b]}, so the frame goes out port ${table[b]} only.`;}
+    else{const others=Object.keys(hosts).filter(n=>n!==a);others.forEach(n=>$('lnk'+n).setAttribute('class','lnk flood'));
+      msg+=`${b} isn’t in the table yet, so the switch floods the frame out ports ${others.map(n=>hosts[n].port).join(', ')}. Only ${b} keeps it; the others see a MAC that isn’t theirs and discard it.`;}
+    $('swLog').textContent=msg;renderT();
+  }
+})();
+
+/* ---------- subnet calculator ---------- */
+(function(){
+  const parse=s=>{const p=s.trim().split('.');if(p.length!==4)return null;let n=0;for(const x of p){if(!/^\d{1,3}$/.test(x))return null;const v=+x;if(v>255)return null;n=n*256+v;}return n>>>0;};
+  const fmt=n=>[24,16,8,0].map(sh=>(n>>>sh)&255).join('.');
+  const bin=n=>(n>>>0).toString(2).padStart(32,'0');
+  function row(n,pfx,label,cmp){
+    const b=bin(n);const c=cmp!=null?bin(cmp):null;let h=`<div class="cap" style="margin:8px 0 0">${label}</div><div class="bitrow">`;
+    for(let o=0;o<4;o++){h+='<div class="oct">';for(let i=o*8;i<o*8+8;i++){let cl=i<pfx?'bn':'bh';if(c&&i<pfx&&c[i]!==b[i])cl+=' bx';h+=`<span class="${cl}">${b[i]}</span>`;}h+='</div>';}
+    return h+'</div>';
+  }
+  function upd(){
+    const pfx=+$('pfx').value;const mask=pfx===0?0:((0xFFFFFFFF<<(32-pfx))>>>0);
+    $('pfxOut').textContent='/'+pfx;$('maskOut').textContent=fmt(mask);
+    const a=parse($('ipIn').value),b=parse($('ip2').value);
+    if(a===null){$('bitsMine').innerHTML='';$('bitsMask').innerHTML='';$('calcRes').innerHTML='';$('bitsOther').innerHTML='';
+      $('verdict').className='verdict v-diff';$('verdict').textContent='Enter your address as four numbers from 0 to 255, like 192.168.1.23.';return;}
+    $('bitsMine').innerHTML=row(a,pfx,'Your address in binary: <span style="color:var(--l3);font-weight:600">network bits</span>, <span style="color:var(--l4);font-weight:600">host bits</span>');
+    $('bitsMask').innerHTML=row(mask,pfx,'Mask: ones mark the network bits');
+    const net=(a&mask)>>>0,bc=(net|(~mask>>>0))>>>0;
+    const hosts=Math.pow(2,32-pfx)-2;
+    $('calcRes').innerHTML=`<dt>Network</dt><dd>${fmt(net)}/${pfx}</dd><dt>Broadcast</dt><dd>${fmt(bc)}</dd><dt>Usable range</dt><dd>${fmt(net+1)} – ${fmt(bc-1)}</dd><dt>Usable hosts</dt><dd>${hosts.toLocaleString()}</dd>`;
+    if(b===null){$('bitsOther').innerHTML='';$('verdict').className='verdict v-diff';$('verdict').textContent='Enter a destination as four numbers from 0 to 255.';return;}
+    $('bitsOther').innerHTML=row(b,pfx,'Destination in binary (network bits that don’t match are marked red)',a);
+    const same=((b&mask)>>>0)===net;
+    $('verdict').className='verdict '+(same?'v-same':'v-diff');
+    $('verdict').textContent=same?`Same network. The first ${pfx} bits match, so ${fmt(a)} delivers straight to ${fmt(b)} using its MAC address (found with ARP).`
+      :`Different network. The network bits don’t match, so ${fmt(a)} sends this packet to its default gateway, the router.`;
+  }
+  ['ipIn','ip2','pfx'].forEach(id=>$(id).addEventListener('input',upd));upd();
+})();
+
+/* ---------- hops ---------- */
+(function(){
+  const y=95;let s=`<rect x="14" y="16" width="372" height="24" rx="5" style="fill:var(--l3);fill-opacity:.12;stroke:var(--l3)"/>`;
+  s+=T(200,32,'IP packet to 203.0.113.10 on every link','t','middle','fill:var(--l3);font-weight:600');
+  s+=L(30,y,375,y);
+  s+=dev('laptop',30,y,'')+T(30,y+28,'Laptop','ts');
+  s+=dev('router',120,y,'')+T(120,y+27,'Home router','ts');
+  s+=dev('router',210,y,'')+T(210,y+27,'ISP router','ts');
+  s+=dev('router',300,y,'')+T(300,y+27,'Backbone','ts');
+  s+=dev('server',372,y,'')+T(372,y+33,'Server','ts');
+  [[70,1],[165,2],[255,3],[338,4]].forEach(([x,n])=>{s+=`<rect x="${x-29}" y="${y+40}" width="58" height="18" rx="4" style="fill:var(--l2);fill-opacity:.15;stroke:var(--l2)"/>`+T(x,y+53,'Frame '+n,'ts','middle','fill:var(--ink)');});
+  s+=T(200,y+74,'New MAC addresses on every link','ts');
+  $('hopSvg').setAttribute('viewBox','0 0 400 175');
+  $('hopSvg').innerHTML=s;
+})();
+
+/* ---------- v4/v6 cells ---------- */
+$('cells4').innerHTML='<i></i>'.repeat(32);
+$('cells6').innerHTML='<i></i>'.repeat(128);
+
+/* ---------- sequence diagram helper ---------- */
+function seq(svg,cx,sx,top,bot,leftName,rightName,msgs,notes){
+  let s=T(cx,18,leftName,'tb')+T(sx,18,rightName,'tb');
+  s+=L(cx,top,cx,bot,'ink','stroke:var(--muted);stroke-width:1.5')+L(sx,top,sx,bot,'ink','stroke:var(--muted);stroke-width:1.5');
+  msgs.forEach(m=>{
+    const [dir,y1,y2,label,color,lost]=m;const from=dir==='r'?cx:sx,to=dir==='r'?sx:cx;
+    const mk=color==='l4'?'ah4':color==='l3'?'ah3':color==='sec'?'ahS':color==='l7'?'ah7':'ah';
+    const st=`stroke:var(--${color==='ink'?'ink':color});stroke-width:1.8;fill:none`;
+    if(lost){const mx=(from+to)/2,my=(y1+y2)/2;s+=`<line x1="${from}" y1="${y1}" x2="${mx}" y2="${my}" style="${st};stroke-dasharray:5 4"/>`;
+      s+=`<path d="M${mx-6},${my-6} L${mx+6},${my+6} M${mx+6},${my-6} L${mx-6},${my+6}" style="stroke:var(--bad);stroke-width:2.6"/>`+T(mx+12,my+4,'lost','ts','start','fill:var(--bad)');}
+    else s+=`<line x1="${from}" y1="${y1}" x2="${to}" y2="${y2}" style="${st}" marker-end="url(#${mk})"/>`;
+    s+=T((cx+sx)/2,(y1+y2)/2-8,label,'t','middle');
+  });
+  (notes||[]).forEach(n=>{s+=T(n[0],n[1],n[2],'ts',n[3]||'middle');});
+  svg.innerHTML=s;
+}
+seq($('tcpSvg'),70,330,28,372,'Client','Server',[
+  ['r',50,78,'SYN','l4'],['l',90,118,'SYN-ACK','l4'],['r',130,158,'ACK','l4'],
+  ['r',192,220,'Bytes 1–1000','ink'],['r',226,254,'','ink',true],['l',262,290,'ACK 1001 (next byte expected)','l4'],
+  ['r',318,344,'Resend bytes 1001–2000','ink'],['l',350,372,'ACK 2001','l4']],
+  [[200,180,'Connection open'],[64,304,'timer','end'],[64,316,'expires','end'],[190,222,'Bytes 1001–2000','end']]);
+// fix overlapping label for lost segment: positioned in notes above
+
+seq($('tlsSvg'),60,340,28,326,'Browser','Server',[
+  ['r',48,76,'ClientHello + key share','ink'],
+  ['l',92,120,'ServerHello + key share','ink'],
+  ['l',132,160,'Certificate, signature, Finished','sec'],
+  ['r',204,232,'Finished','sec'],
+  ['r',262,288,'HTTP request','sec'],['l',296,320,'HTTP response','sec']],
+  [[200,186,'Both sides now hold the same session key'],[200,246,'Encrypted application data','middle']]);
+
+/* ---------- Diffie-Hellman ---------- */
+(function(){
+  const Y='#f2c94c',R='#d64545',B='#3b6fd8',O='#e8833a',G='#5fa84a',BR='#7a5230';
+  const c=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" style="fill:${f};stroke:var(--ink);stroke-width:1.2"/>`;
+  let s=T(100,16,'Browser','tb')+T(300,16,'Server','tb');
+  s+=c(200,60,13,Y)+T(200,38,'Public color, agreed openly','ts');
+  s+=L(190,70,122,100,'ink','stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3')+L(210,70,278,100,'ink','stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3');
+  s+=c(48,112,11,R)+T(48,138,'Secret','ts')+`<line x1="61" y1="112" x2="92" y2="112" class="arrow"/>`+c(110,112,15,O);
+  s+=c(352,112,11,B)+T(352,138,'Secret','ts')+`<line x1="339" y1="112" x2="308" y2="112" class="arrow"/>`+c(290,112,15,G);
+  s+=`<line x1="118" y1="128" x2="284" y2="198" class="arrow"/><line x1="282" y1="128" x2="116" y2="198" class="arrow"/>`;
+  s+=c(100,212,16,BR)+c(300,212,16,BR);
+  s+=T(100,242,'Server’s mix + own secret','ts')+T(300,242,'Browser’s mix + own secret','ts');
+  s+=T(200,218,'Same color','tb');
+  $('dhSvg').innerHTML=s;
+})();
+
+/* ---------- CA chain ---------- */
+(function(){
+  const card=(y,h,title,lines,stroke)=>{let s=`<rect x="50" y="${y}" width="300" height="${h}" rx="8" style="fill:var(--surface2);stroke:${stroke};stroke-width:1.6"/>`+T(66,y+22,title,'tb','start');lines.forEach((l,i)=>{s+=T(66,y+40+i*15,l[0],l[1]||'ts','start');});return s;};
+  let s=card(10,70,'Root CA',[['Already in your device’s trust store'],['Signs itself; private key kept offline']],'var(--sec)');
+  s+=`<line x1="200" y1="80" x2="200" y2="106" class="arrow"/>`+T(210,97,'signs','ts','start');
+  s+=card(108,70,'Intermediate CA',[['Sent by the server along with its certificate'],['Signs website certificates day to day']],'var(--ink)');
+  s+=`<line x1="200" y1="178" x2="200" y2="204" class="arrow"/>`+T(210,195,'signs','ts','start');
+  s+=card(206,96,'example.com certificate',[['Name: example.com','tm'],['Public key: 04:a3:5f:…','tm'],['Valid: dates of issue and expiry','tm'],['Signature by the intermediate','tm']],'var(--l3)');
+  $('caSvg').innerHTML=s;
+})();
+
+/* ---------- VPN ---------- */
+(function(){
+  $('vpnSvg').setAttribute('viewBox','0 0 400 186');
+  const y=112;let s=`<rect x="14" y="84" width="292" height="46" rx="23" style="fill:var(--sec);fill-opacity:.1;stroke:var(--sec);stroke-width:1.6;stroke-dasharray:6 4"/>`;
+  s+=T(160,78,'Encrypted tunnel','tb','middle','fill:var(--sec)');
+  s+=T(340,78,'Normal internet','ts');
+  s+=L(30,y,360,y);
+  s+=dev('phone',32,y,'')+dev('router',112,y,'')+dev('router',202,y,'')+dev('server',284,y,'')+dev('server',360,y,'');
+  s+=T(32,y+36,'Phone','ts')+T(112,y+36,'Café Wi-Fi','ts')+T(202,y+36,'ISP','ts')+T(284,y+38,'VPN server','ts')+T(360,y+38,'Website','ts');
+  s+=T(284,y+52,'192.0.2.50','tm')+T(392,y+66,'203.0.113.10','tm','end');
+  s+=T(10,16,'The café and ISP see only encrypted traffic to 192.0.2.50.','ts','start');
+  s+=T(10,32,'The website sees a visitor from 192.0.2.50.','ts','start');
+  $('vpnSvg').innerHTML=s;
+})();
+
+/* ---------- DNS ---------- */
+(function(){
+  let s=L(66,140,160,140)+L(198,128,332,50)+L(198,140,332,140)+L(198,152,332,230);
+  s+=T(113,132,'example.com?','ts')+T(113,156,'203.0.113.10','tm');
+  s+=T(326,22,'“Try the .com servers”','ts','end');
+  s+=T(270,133,'“Try ns1.example.com”','ts');
+  s+=T(315,252,'“203.0.113.10”','ts','end');
+  s+=dev('laptop',44,140,'Laptop');
+  s+=dev('server',180,140,'Resolver');
+  s+=dev('server',350,45,'Root server')+dev('server',350,140,'.com server')+dev('server',350,232,'example.com','authoritative');
+  $('dnsSvg').setAttribute('viewBox','0 0 400 285');
+  $('dnsSvg').innerHTML=s;
+})();
+
+/* ---------- NAT stepper ---------- */
+(function(){
+  const E={pub:'40001',in:'192.168.1.23:52814',rem:'203.0.113.10:443'};
+  const steps=[
+    {at:0,src:'192.168.1.23:52814',dst:'203.0.113.10:443',c:[],tab:false,t:'The laptop sends a request. The source is its private address and a temporary port. The destination is the web server.'},
+    {at:1,src:'198.51.100.7:40001',dst:'203.0.113.10:443',c:['src'],tab:true,t:'The router replaces the private source with its own public address and a public port it picks (40001), and records the swap in its NAT table.'},
+    {at:2,src:'198.51.100.7:40001',dst:'203.0.113.10:443',c:[],tab:true,t:'The packet crosses the internet. Nobody outside ever sees 192.168.1.23.'},
+    {at:3,src:'203.0.113.10:443',dst:'198.51.100.7:40001',c:[],tab:true,t:'The server replies to the address and port it saw: 198.51.100.7, port 40001.'},
+    {at:1,src:'203.0.113.10:443',dst:'192.168.1.23:52814',c:['dst'],tab:true,t:'The reply reaches the router on port 40001. The NAT table says that port belongs to 192.168.1.23 port 52814, so the router rewrites the destination and sends it inside.'},
+    {at:0,src:'203.0.113.10:443',dst:'192.168.1.23:52814',c:[],tab:true,t:'The laptop receives a reply addressed to its own private address and port, as if no translation had happened.'},
+    {at:1,src:'192.0.2.99:51122',dst:'198.51.100.7:22',c:[],tab:true,drop:true,t:'A scanner on the internet sends an unsolicited packet to port 22. No NAT entry matches and no port is forwarded, so the router drops it.'}
+  ];
+  const places=['Laptop','Home router','Internet','Server'];
+  let k=0;
+  function draw(){
+    const st=steps[k];
+    $('natPath').innerHTML=places.map((p,i)=>`<span class="${i===st.at?'here':''}">${p}</span>`).join('<em>→</em>');
+    $('natPkt').className='pkt'+(st.drop?' drop':'');
+    $('natPkt').innerHTML=`<div><span class="lab">Source</span><span><span class="${st.c.includes('src')?'chg':''}">${st.src}</span></span></div><div><span class="lab">Dest.</span><span><span class="${st.c.includes('dst')?'chg':''}">${st.dst}</span></span></div>`+(st.drop?`<div><span class="lab">Result</span><span style="color:var(--bad);font-family:var(--sans);font-weight:600">Dropped</span></div>`:'');
+    $('natText').textContent=st.t;
+    $('natTable').innerHTML=st.tab?`<tr><td>${E.pub}</td><td>${E.in}</td><td>${E.rem}</td></tr>`:'<tr><td colspan="3" style="color:var(--muted);font-family:var(--sans)">Empty</td></tr>';
+    $('natCount').textContent=`Step ${k+1} of ${steps.length}`;
+    $('natPrev').disabled=k===0;$('natNext').disabled=k===steps.length-1;
+  }
+  $('natPrev').addEventListener('click',()=>{if(k>0){k--;draw();}});
+  $('natNext').addEventListener('click',()=>{if(k<steps.length-1){k++;draw();}});
+  draw();
+})();
+
+
+/* ---------- shared bits for new figures ---------- */
+const tint=(v,p)=>`fill:color-mix(in srgb,var(--${v}) ${p}%,var(--surface));stroke:var(--${v});stroke-width:1.6`;
+const box=(x,y,w,h,v,p=12,rx=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" style="${tint(v,p)}"/>`;
+const sq=(bits,x0,w,hi,lo,col)=>{let p=`M${x0},${bits[0]?hi:lo}`;bits.forEach((b,i)=>{const y=b?hi:lo;p+=` L${x0+i*w},${y} L${x0+(i+1)*w},${y}`;});return `<path d="${p}" style="fill:none;stroke:var(--${col});stroke-width:2.6;stroke-linejoin:round"/>`;};
+
+/* ---------- lesson 1: network card ---------- */
+(function(){
+  let s=T(10,16,'Frame, as bytes in memory','ts','start');
+  const f=[['Dest MAC',70,'l2'],['Src MAC',70,'l2'],['IP',60,'l3'],['TCP',60,'l4'],['Data',75,'l7'],['Check',45,'l2']];
+  let x=10;f.forEach(([n,w,v])=>{s+=box(x,24,w,28,v,14,0)+T(x+w/2,43,n,'ts','middle','fill:var(--ink)');x+=w;});
+  s+=`<line x1="81" y1="54" x2="81" y2="104" class="arrow"/>`+T(90,78,'copied to the card','ts','start');
+  s+=`<rect x="10" y="88" width="380" height="104" rx="8" style="fill:var(--surface2);stroke:var(--ink);stroke-width:1.4"/>`;
+  s+=T(380,106,'Network card','tb','end');
+  s+=`<rect x="24" y="106" width="114" height="72" rx="5" class="chip"/>`+T(81,128,'MAC chip','tb')+T(81,146,'adds checksum,','ts')+T(81,162,'outputs bits','ts');
+  s+=T(172,136,'10110010','tm','middle','fill:var(--l1);font-weight:600')+`<line x1="140" y1="146" x2="204" y2="146" class="arrow"/>`;
+  s+=`<rect x="208" y="106" width="100" height="72" rx="5" class="chip"/>`+T(258,128,'PHY chip','tb')+T(258,146,'bits become','ts')+T(258,162,'voltages','ts');
+  s+=L(308,142,330,142,'wire','stroke:var(--l1);stroke-width:3');
+  s+=`<rect x="330" y="124" width="46" height="38" rx="3" class="dev"/>`;for(let i=0;i<4;i++)s+=L(338+i*10,130,338+i*10,140,'ink','stroke-width:1.4');
+  s+=T(347,178,'Jack','ts');
+  s+=L(372,162,372,246,'wire','stroke:var(--l1);stroke-width:3');
+  s+=T(10,224,'On the','ts','start')+T(10,238,'cable','ts','start');
+  const bits=[1,0,1,1,0,0,1,0];
+  const bw=37.75;for(let i=0;i<=8;i++)s+=L(70+i*bw,206,70+i*bw,252,'grid','stroke-dasharray:2 4');
+  s+=sq(bits,70,bw,214,246,'l1');
+  bits.forEach((b,i)=>{s+=T(70+i*bw+bw/2,266,b,'tm');});
+  $('nicSvg').innerHTML=s;
+})();
+
+/* ---------- lesson 5: inside the ISP box ---------- */
+(function(){
+  let s=T(10,22,'Inside the ISP’s box','tb','start');
+  [306,352].forEach(x=>{s+=L(x,56,x,10,'ink','stroke-width:2.4');s+=`<path d="M${x-9},16 a12,12 0 0,1 18,0 M${x-15},10 a20,20 0 0,1 30,0" style="fill:none;stroke:var(--radio);stroke-width:1.6"/>`;});
+  s+=`<rect x="10" y="36" width="380" height="186" rx="10" style="fill:var(--surface2);fill-opacity:.55;stroke:var(--ink);stroke-width:1.4;stroke-dasharray:6 4"/>`;
+  s+=L(108,134,136,134,'wire','stroke-width:2.4');
+  s+=`<path d="M248,104 L264,104 L264,84 L280,84" class="wire"/><path d="M248,164 L264,164 L264,170 L280,170" class="wire"/>`;
+  s+=box(22,98,86,74,'l1')+T(65,122,'Modem','tb')+T(65,141,'line signal','ts')+T(65,157,'↔ Ethernet','ts');
+  s+=box(136,82,112,104,'l3')+T(192,106,'Router','tb')+T(192,126,'routes by IP','ts')+T(192,142,'NAT, DHCP,','ts')+T(192,158,'firewall','ts');
+  s+=box(280,56,98,56,'radio')+T(329,80,'Wi-Fi radio','tb')+T(329,98,'access point','ts');
+  s+=box(280,142,98,56,'l2')+T(329,166,'Switch chip','tb')+T(329,184,'joins LAN ports','ts');
+  s+=T(192,203,'WAN 198.51.100.7','tm')+T(192,217,'LAN 192.168.1.1','tm');
+  [296,318,340,362].forEach(x=>{s+=L(x,198,x,214,'wire','stroke-width:1.6')+`<rect x="${x-8}" y="214" width="16" height="14" rx="2" class="dev"/>`;});
+  s+=T(329,246,'LAN ports','ts');
+  s+=L(65,172,65,262,'wire','stroke:var(--l1);stroke-width:3.4')+`<circle cx="65" cy="222" r="7" class="dev"/>`;
+  s+=T(76,246,'ISP line in','ts','start')+T(76,260,'coax, DSL, or fiber','ts','start');
+  $('gwSvg').innerHTML=s;
+})();
+
+/* ---------- lesson 6: MAC frame layout ---------- */
+(function(){
+  let s=T(10,16,'Ethernet frame, field sizes in bytes','ts','start');
+  const f=[['Dest MAC','6',86,'l2',26],['Src MAC','6',86,'l2',12],['Type','2',44,'muted',8],['Payload','46 to 1,500',124,'l3',10],['Check','4',40,'l2',12]];
+  let x=10;f.forEach(([n,b,w,v,p])=>{s+=box(x,24,w,30,v,p,0)+T(x+w/2,44,n,'ts','middle','fill:var(--ink)')+T(x+w/2,70,b,'tm');x+=w;});
+  s+=`<rect x="10" y="24" width="86" height="30" style="fill:none;stroke:var(--ink);stroke-width:2.4"/>`;
+  s+=T(10,104,'A card with address 3C:22:FB:9A:41:07 receives:','ts','start');
+  const rows=[['3C:22:FB:9A:41:07','Kept: it matches','good'],['FF:FF:FF:FF:FF:FF','Kept: broadcast','good'],['9C:53:22:10:AA:01','Discarded','bad']];
+  rows.forEach(([m,r,c],i)=>{const y=118+i*34;
+    s+=box(10,y,186,24,'l2',13,5)+T(20,y+16,'to '+m,'tm','start','fill:var(--ink)');
+    s+=`<line x1="202" y1="${y+12}" x2="246" y2="${y+12}" class="arrow"/>`;
+    s+=T(254,y+17,r,'t','start',`fill:var(--${c});font-weight:600`);});
+  $('macSvg').innerHTML=s;
+})();
+
+/* ---------- lesson 7: see-through switch ---------- */
+(function(){
+  const P=[{x:70,n:1,pc:'A'},{x:156,n:2,pc:'B'},{x:244,n:3,pc:'C'},{x:330,n:4,pc:'D'}];
+  const cx=n=>164+(n-1)*24;
+  let s=T(10,20,'Switch with the cover off','tb','start');
+  s+=`<rect x="10" y="30" width="380" height="198" rx="10" style="fill:var(--surface2);fill-opacity:.55;stroke:var(--ink);stroke-width:1.4;stroke-dasharray:6 4"/>`;
+  P.forEach(p=>{const ty=(p.n===1||p.n===4)?132:142;s+=`<path id="swTrA${p.n}" d="M${p.x},150 L${p.x},${ty} L${cx(p.n)},${ty} L${cx(p.n)},116" class="trace"/>`;
+    s+=`<path id="swTrB${p.n}" d="M${p.x},172 L${p.x},210" class="trace"/>`;});
+  s+=`<path id="swBuf" d="M130,80 L150,80" class="trace"/><path id="swTab" d="M250,88 L270,88" class="trace"/>`;
+  s+=`<rect x="18" y="44" width="112" height="72" rx="5" class="chip"/>`+T(74,62,'Frame buffer','tb');
+  s+=`<rect id="swChip" x="150" y="54" width="100" height="62" rx="5" class="chip"/>`+T(200,80,'Switch chip','tb')+T(200,98,'reads MACs','ts');
+  s+=`<rect id="swTabBox" x="270" y="40" width="110" height="88" rx="5" class="chip"/>`+T(325,57,'MAC table','tb');
+  P.forEach((p,i)=>{const y=74+i*14;s+=`<rect id="swRow${p.n}" class="hl" x="274" y="${y-11}" width="102" height="14" rx="2"/>`+T(282,y,`…:0${p.pc}  port ${p.n}`,'tm','start','fill:var(--ink)');});
+  P.forEach(p=>{s+=`<rect id="swPhy${p.n}" x="${p.x-22}" y="150" width="44" height="22" rx="3" class="chip"/>`+T(p.x,165,'PHY','ts','middle','fill:var(--ink)');
+    s+=`<rect x="${p.x-13}" y="210" width="26" height="18" rx="2" class="dev"/>`;
+    s+=T(p.x,246,'Port '+p.n,'tb')+T(p.x,261,'PC '+p.pc+'  …:0'+p.pc,'tm');});
+  s+=`<g id="swFrame" style="transform:translate(33px,183px)"><rect width="74" height="22" rx="4" style="${tint('l2',22)}"/><rect id="swDst" class="hl" x="32" y="3" width="32" height="16" rx="2"/>`+T(37,15,'to …:0C','tm','middle','fill:var(--ink);font-weight:600')+`</g>`;
+  $('swInSvg').innerHTML=s;
+  const steps=[
+    {f:[33,183],on:['swTrB1','sig'],t:'A frame from PC A arrives on port 1 as voltages on the wire. The port’s PHY chip turns the signal back into bits.'},
+    {f:[36,82],on:['swTrA1','in','swBuf','in'],t:'The bits are stored as a whole frame in the buffer. The chip checks the checksum and notes that the source, …:0A, came in on port 1.'},
+    {f:[36,82],on:['swBuf','in','swTab','out'],chip:true,row:3,dst:true,t:'The chip reads the first six bytes, the destination MAC …:0C, and looks it up in the MAC table: port 3.'},
+    {f:[207,183],on:['swTrA3','out','swTrB3','out'],t:'The frame goes out port 3 only, unchanged. Ports 2 and 4 carry nothing, so they are free for other conversations at the same moment.'}
+  ];
+  let k=0;
+  function draw(){const st=steps[k];
+    document.querySelectorAll('#swInSvg .trace').forEach(e=>e.setAttribute('class','trace'));
+    for(let i=0;i<st.on.length;i+=2){const e=$(st.on[i]);e.setAttribute('class','trace '+st.on[i+1]);e.parentNode.insertBefore(e,e.parentNode.firstChild.nextSibling);}
+    $('swChip').setAttribute('class','chip'+(st.chip?' on':''));$('swTabBox').setAttribute('class','chip'+(st.chip?' on':''));
+    P.forEach(p=>$('swRow'+p.n).setAttribute('class','hl'+(st.row===p.n?' on':'')));
+    $('swDst').setAttribute('class','hl'+(st.dst?' on':''));
+    $('swFrame').style.transform=`translate(${st.f[0]}px,${st.f[1]}px)`;
+    $('swInText').textContent=st.t;$('swInCount').textContent=`Step ${k+1} of ${steps.length}`;
+    $('swInPrev').disabled=k===0;$('swInNext').disabled=k===steps.length-1;}
+  $('swInPrev').addEventListener('click',()=>{if(k>0){k--;draw();}});
+  $('swInNext').addEventListener('click',()=>{if(k<steps.length-1){k++;draw();}});
+  draw();
+})();
+
+/* ---------- lesson 8: network part, host part ---------- */
+(function(){
+  let s=`<rect x="100" y="8" width="200" height="28" rx="6" style="${tint('ink',4)}"/>`;
+  s+=`<text x="200" y="27" class="t" text-anchor="middle" style="font-family:var(--mono)">to <tspan style="fill:var(--l3);font-weight:600">192.168.1</tspan><tspan style="fill:var(--l4);font-weight:600">.23</tspan></text>`;
+  s+=`<rect x="8" y="124" width="186" height="154" rx="8" style="${tint('l3',8)};stroke-width:1.2"/><rect x="206" y="124" width="186" height="154" rx="8" style="fill:var(--surface2);stroke:var(--line);stroke-width:1.2"/>`;
+  s+=L(200,82,101,152,'wire','stroke:var(--l3);stroke-width:3')+L(200,82,299,152,'wire','stroke-dasharray:4 4');
+  s+=L(200,36,200,56,'arrow');
+  s+=dev('router',200,72,'Router',null,null,'r')+T(240,86,'reads the network part','ts','start');
+  s+=T(12,116,'Network 192.168.1','t','start','fill:var(--l3);font-weight:600')+T(388,116,'Network 192.168.2','t','end','fill:var(--muted);font-weight:600');
+  [[42,'.10'],[101,'.23'],[160,'.24']].forEach(([x,h])=>{s+=L(101,166,x,214,'wire',h==='.23'?'stroke:var(--l4);stroke-width:3':'');});
+  [[240,'.10'],[299,'.11'],[358,'.12']].forEach(([x])=>{s+=L(299,166,x,214);});
+  s+=dev('switch',101,166,'')+dev('switch',299,166,'');
+  [[42,'.10'],[101,'.23'],[160,'.24']].forEach(([x,h])=>{s+=dev('pc',x,226,'')+T(x,262,h,'tb','middle',h==='.23'?'fill:var(--l4)':'');});
+  [[240,'.10'],[299,'.11'],[358,'.12']].forEach(([x,h])=>{s+=dev('pc',x,226,'')+T(x,262,h,'tb','middle','fill:var(--muted)');});
+  s+=T(101,292,'Host part picks the device','ts','middle','fill:var(--l4)');
+  s+=T(299,292,'Wrong network, never visited','ts');
+  $('ipSvg').innerHTML=s;
+})();
+
+/* ---------- lesson 12: ports ---------- */
+(function(){
+  let s=`<rect x="212" y="10" width="180" height="214" rx="8" style="fill:var(--surface2);stroke:var(--ink);stroke-width:1.4"/>`;
+  s+=T(302,32,'Server','tb')+T(302,48,'203.0.113.10','tm');
+  const rows=[['443','Web server','listening',78,true],['22','SSH','listening',132,true],['3389','No program','closed',186,false]];
+  rows.forEach(([n,a,b,y,open])=>{
+    s+=open?`<rect x="224" y="${y-16}" width="52" height="32" rx="5" style="${tint('l4',14)}"/>`:`<rect x="224" y="${y-16}" width="52" height="32" rx="5" style="fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 3"/>`;
+    s+=T(250,y+5,n,'tb','middle',`font-family:var(--mono);fill:var(--${open?'l4':'muted'})`)+T(286,y-2,a,'t','start',open?'font-weight:600':'fill:var(--muted)')+T(286,y+13,b,'ts','start');});
+  s+=dev('laptop',86,28,'');
+  s+=box(10,62,150,28,'l4',10)+T(85,81,'Tab 1, port 52814','ts','middle','fill:var(--ink)');
+  s+=box(10,102,150,28,'l4',10)+T(85,121,'Tab 2, port 52815','ts','middle','fill:var(--ink)');
+  s+=`<line x1="162" y1="76" x2="220" y2="78" style="stroke:var(--l4);stroke-width:2;fill:none" marker-end="url(#ah4)"/><line x1="162" y1="116" x2="220" y2="82" style="stroke:var(--l4);stroke-width:2;fill:none" marker-end="url(#ah4)"/>`;
+  s+=`<rect x="10" y="172" width="150" height="28" rx="6" style="fill:color-mix(in srgb,var(--bad) 8%,var(--surface));stroke:var(--bad);stroke-width:1.6"/>`+T(85,191,'Scanner, port 51122','ts','middle','fill:var(--ink)');
+  s+=`<line x1="162" y1="186" x2="200" y2="186" style="stroke:var(--bad);stroke-width:2;stroke-dasharray:5 4"/><path d="M203,180 L215,192 M215,180 L203,192" style="stroke:var(--bad);stroke-width:2.6"/>`;
+  s+=T(160,216,'rejected','ts','middle','fill:var(--bad)');
+  $('portSvg').innerHTML=s;
+})();
+
+
+/* ---------- DHCP ---------- */
+seq($('dhcpSvg'),60,330,40,230,'Laptop','Router',[
+  ['r',60,74,'Discover: is there a DHCP server?','l3'],
+  ['l',102,116,'Offer: 192.168.1.23 is free','l3'],
+  ['r',144,158,'Request: I’ll take 192.168.1.23','l3'],
+  ['l',186,200,'Ack: it’s yours for 24 hours','l3']],
+  [[330,32,'DHCP server'],[60,32,'no address yet'],[195,226,'plus mask, gateway, and DNS server']]);
+
+/* ---------- one IP, many ports ---------- */
+(function(){
+  let s=T(75,16,'Inside the house','ts')+T(195,16,'Router','ts')+T(320,16,'What the site sees','ts');
+  s+=`<rect x="152" y="26" width="86" height="182" rx="8" style="fill:var(--surface2);stroke:var(--ink);stroke-width:1.4"/>`;
+  s+=T(195,198,'public IP','ts')+T(195,186,'198.51.100.7','tm','middle','fill:var(--ink)');
+  const rows=[['Laptop tab','192.168.1.23:52814','40001','Site A'],['Phone app','192.168.1.24:61002','40002','Site B'],['Laptop tab','192.168.1.23:52815','40003','Site A']];
+  rows.forEach(([who,inside,port,site],i)=>{const y=32+i*50;
+    s+=box(6,y,140,40,'l4',8,6)+T(14,y+16,who,'ts','start','fill:var(--ink)')+T(14,y+32,inside,'tm','start','fill:var(--ink)');
+    s+=`<line x1="146" y1="${y+20}" x2="168" y2="${y+20}" class="wire"/>`;
+    s+=box(168,y+8,54,24,'l4',16,5)+T(195,y+25,':'+port,'tb','middle','font-family:var(--mono);fill:var(--l4)');
+    s+=`<line x1="222" y1="${y+20}" x2="252" y2="${y+20}" class="arrow"/>`;
+    s+=box(256,y,138,40,'l3',8,6)+T(264,y+16,site+' sees','ts','start','fill:var(--ink)')+T(264,y+32,'198.51.100.7:'+port,'tm','start','fill:var(--ink)');});
+  $('myipSvg').innerHTML=s;
+})();
+
+/* ---------- crossing the internet ---------- */
+(function(){
+  const N=[ {x:30,y:250,k:'laptop'}, {x:74,y:198,n:1}, {x:112,y:135,n:2}, {x:150,y:72,n:3}, {x:206,y:72,n:4}, {x:262,y:72,n:5}, {x:300,y:135,n:6}, {x:342,y:234,k:'server'} ];
+  let s=T(100,16,'Your ISP','tb')+T(206,16,'Transit','tb')+T(318,16,'Website’s host','tb');
+  s+=L(178,26,178,296,'ink','stroke:var(--line);stroke-width:1.4;stroke-dasharray:5 4')+L(234,26,234,296,'ink','stroke:var(--line);stroke-width:1.4;stroke-dasharray:5 4');
+  s+=`<rect x="6" y="170" width="124" height="126" rx="8" class="zone2"/><rect x="282" y="176" width="112" height="120" rx="8" class="zone"/>`;
+  s+=T(92,290,'Your home','ts')+T(338,290,'Data center','ts');
+  for(let i=0;i<N.length-1;i++){const a=N[i],b=N[i+1];s+=`<line id="xL${i}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="hop"/>`;}
+  s+=`<rect id="xPill" x="-9" y="-6" width="18" height="12" rx="3" style="fill:var(--l2);stroke:var(--surface);stroke-width:1.5"/>`;
+  s+=dev('laptop',N[0].x,N[0].y,'')+T(30,276,'Laptop','ts');
+  s+=dev('server',N[7].x,N[7].y,'')+T(342,270,'Server','ts');
+  N.forEach((p,i)=>{if(!p.n)return;s+=`<circle id="xN${i}" cx="${p.x}" cy="${p.y}" r="14" class="node"/><text id="xT${i}" x="${p.x}" y="${p.y+4.5}" text-anchor="middle" class="nodeT">${p.n}</text>`;});
+  s+=T(94,194,'Home','ts','start')+T(94,208,'router','ts','start');
+  s+=T(92,139,'ISP local','ts','end');
+  s+=T(130,76,'ISP core','ts','end');
+  s+=T(206,102,'Transit','ts');
+  s+=T(280,76,'Host core','ts','start');
+  s+=T(320,131,'Data center','ts','start')+T(320,145,'router','ts','start');
+  s+=T(96,106,'Up','tb','end','fill:var(--muted)')+T(206,46,'Across','tb','middle','fill:var(--muted)')+T(298,106,'Down','tb','start','fill:var(--muted)');
+  $('crossSvg').innerHTML=s;
+
+  const MAC={lap:'3C:22:FB:9A:41:07',h1:'9C:53:22:10:AA:01',h2:'9C:53:22:10:AA:02',a1:'00:1B:54:B1:00:01',a2:'00:1B:54:B1:00:02',c1:'00:1B:54:C1:00:01',c2:'00:1B:54:C1:00:02',t1:'84:B8:02:D1:00:01',t2:'84:B8:02:D1:00:02',e1:'3C:FD:FE:E1:00:01',e2:'3C:FD:FE:E1:00:02',f1:'3C:FD:FE:F1:00:01',f2:'3C:FD:FE:F1:00:02',srv:'52:54:00:5E:00:10'};
+  const Y='Yes',No='No';
+  const steps=[
+    {at:'Laptop (start)',node:0,link:0,tab:[['192.168.1.0/24','This network, deliver directly',No],['0.0.0.0/0','Router 192.168.1.1',Y]],m:1,fs:MAC.lap,fd:MAC.h1,ip:'192.168.1.23',ttl:64,
+     t:'The laptop’s table has two lines. 203.0.113.10 isn’t in its own /24, so the only match is the default route, 0.0.0.0/0, which contains every address. ARP gives the router’s MAC, and the laptop builds frame 1.'},
+    {at:'Router 1: home router',node:1,link:1,tab:[['192.168.1.0/24','LAN ports and Wi-Fi',No],['0.0.0.0/0','ISP router 198.51.100.1',Y]],m:1,fs:MAC.h2,fd:MAC.a1,ip:'198.51.100.7',ttl:63,ipChg:true,
+     t:'The home router drops frame 1 and reads the IP destination. Only its default route matches, so the packet goes up to the ISP. NAT swaps in the public source address. The modem carries frame 2 over the ISP line without reading it.'},
+    {at:'Router 2: ISP local router',node:2,link:2,tab:[['198.51.100.0/24','Homes in this area',No],['0.0.0.0/0','ISP core router',Y]],m:1,fs:MAC.a2,fd:MAC.c1,ip:'198.51.100.7',ttl:62,
+     t:'This router serves one area. It knows the homes below it in detail and sends everything else up to the ISP’s core with a default route. Keeping edge routers this simple is what lets the system scale.'},
+    {at:'Router 3: ISP core router',node:3,link:3,tab:[['198.51.100.0/22','Our own customers',No],['203.0.112.0/20','Peer network A',Y],['203.0.113.0/24','Transit carrier',Y]],m:2,fs:MAC.c2,fd:MAC.t1,ip:'198.51.100.7',ttl:61,
+     t:'The core router has no default route. It holds the full internet table, learned through BGP: each neighboring network announces which address blocks it can reach. Two entries contain 203.0.113.10. The /24 is more specific than the /20, so it wins, and the packet goes across to the transit carrier.'},
+    {at:'Router 4: transit carrier',node:4,link:4,tab:[['198.51.100.0/22','Your ISP',No],['203.0.113.0/24','Website’s host',Y]],m:1,fs:MAC.t2,fd:MAC.e1,ip:'198.51.100.7',ttl:60,
+     t:'The packet has left your ISP over a cable between the two companies’ routers, often in a shared building called an internet exchange. The host’s network announced 203.0.113.0/24 to the transit carrier through BGP, so that is where it goes next.'},
+    {at:'Router 5: host’s core router',node:5,link:5,tab:[['203.0.113.0/26','Data center router A',Y],['203.0.113.64/26','Data center router B',No]],m:0,fs:MAC.e2,fd:MAC.f1,ip:'198.51.100.7',ttl:59,
+     t:'Now inside the website’s network. The rest of the internet only saw one route for the whole /24. Inside, the host splits it into smaller blocks. 203.0.113.10 falls in the first /26 (203.0.113.0 to .63), so the packet goes down to data center router A.'},
+    {at:'Router 6: data center router',node:6,link:6,tab:[['203.0.113.0/26','Directly connected',Y]],m:0,fs:MAC.f2,fd:MAC.srv,ip:'198.51.100.7',ttl:58,
+     t:'The destination is on this router’s own network, so there is no next router. It uses ARP to find the server’s MAC address and builds the last frame, addressed to the server itself.'},
+    {at:'Server (end)',node:7,link:-1,tab:null,fs:MAC.f2,fd:MAC.srv,ip:'198.51.100.7',ttl:58,
+     t:'The server’s network card sees its own MAC and accepts the frame. The IP destination is its own address, so the packet goes up to TCP and on to the program listening on port 443. Seven frames carried one packet, and the IP destination never changed.'}
+  ];
+  let k=0;
+  function draw(){const st=steps[k];
+    for(let i=0;i<7;i++)$('xL'+i).setAttribute('class','hop'+(i<st.node?' done':i===st.link?' now':''));
+    N.forEach((p,i)=>{if(!p.n)return;$('xN'+i).setAttribute('class','node'+(i===st.node?' on':''));$('xT'+i).setAttribute('class','nodeT'+(i===st.node?' on':''));});
+    const pill=$('xPill');
+    if(st.link>=0){const a=N[st.link],b=N[st.link+1];pill.setAttribute('transform',`translate(${(a.x+b.x)/2},${(a.y+b.y)/2})`);pill.style.display='';}else pill.style.display='none';
+    $('xAt').textContent=st.at;
+    if(st.tab){$('xTblWrap').style.display='';$('xTable').innerHTML=st.tab.map((r,i)=>`<tr class="${i===st.m?'m':(r[2]===No?'n':'')}"><td>${r[0]}</td><td style="font-family:var(--sans)">${r[1]}</td><td style="font-family:var(--sans)">${r[2]}${i===st.m&&st.tab.filter(x=>x[2]===Y).length>1?', most specific':''}</td></tr>`).join('');}
+    else $('xTblWrap').style.display='none';
+    const prev=k>0?steps[k-1]:null;
+    const c=(v,ch)=>ch?`<span class="chg">${v}</span>`:v;
+    const fn=st.link>=0?st.link+1:7;
+    $('xEnv').innerHTML=`<div class="wrap w2"><div class="hdr"><b>${st.link>=0?'New frame '+fn+' (this link only)':'Frame 7, as it arrives'}</b><span>src ${c(st.fs,k>0&&st.link>=0)}</span><span>dst ${c(st.fd,k>0&&st.link>=0)}</span></div><div class="wrap w3"><div class="hdr"><b>IP packet</b><span>src ${c(st.ip,!!st.ipChg)}</span><span>dst 203.0.113.10</span><span>TTL ${c(st.ttl,prev&&prev.ttl!==st.ttl)}</span></div><div style="padding:2px 6px 4px;font-family:var(--sans);font-size:13px;color:var(--muted)">TCP segment and data, unchanged</div></div></div>`;
+    $('xText').textContent=st.t;$('xCount').textContent=`Step ${k+1} of ${steps.length}`;
+    $('xPrev').disabled=k===0;$('xNext').disabled=k===steps.length-1;}
+  $('xPrev').addEventListener('click',()=>{if(k>0){k--;draw();}});
+  $('xNext').addEventListener('click',()=>{if(k<steps.length-1){k++;draw();}});
+  draw();
+})();
+
+/* ---------- progress + hash ---------- */
+const prog=$('progress');
+function onScroll(){const h=document.documentElement.scrollHeight-innerHeight;prog.style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%';}
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+const tok=location.hash.slice(1);
+if(tok&&/^[\w~.-]+$/.test(tok)){const el=document.getElementById(tok);if(el)setTimeout(()=>el.scrollIntoView(),60);}
+})();
+</script>
+</body>
+</html>

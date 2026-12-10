@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Childhood Milestone Tech Tree</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Raleway:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #070c18;
+    --panel: #0d1424;
+    --panel2: #111d35;
+    --border: #1a2840;
+    --physical: #f46d0a;
+    --physical-glow: rgba(244,109,10,0.35);
+    --social: #9b3fbf;
+    --social-glow: rgba(155,63,191,0.35);
+    --cognitive: #1a90d4;
+    --cognitive-glow: rgba(26,144,212,0.35);
+    --academic: #27a84e;
+    --academic-glow: rgba(39,168,78,0.35);
+    --language: #d4a017;
+    --language-glow: rgba(212,160,23,0.35);
+    --text: #cdd6f4;
+    --text-dim: #5a6a8a;
+    --locked-border: #1e2d48;
+    --locked-bg: #0a1020;
+    --gold: #f5d060;
+    --complete: #4ade80;
+    --complete-glow: rgba(74,222,128,0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Raleway', sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    text-align: center;
+    padding: 28px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #03060f 0%, var(--bg) 100%);
+    position: sticky; top: 0; z-index: 200;
+  }
+
+  header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.3rem, 2.5vw, 2rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    background: linear-gradient(120deg, #90b8ff 20%, var(--gold) 80%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    margin-top: 5px;
+    font-weight: 300;
+    letter-spacing: 0.05em;
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 16px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 74px; z-index: 190;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    user-select: none;
+  }
+  .legend-item.dimmed { opacity: 0.25; }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .sep { width: 1px; height: 20px; background: var(--border); }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'Raleway', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--border); color: var(--text); }
+  .btn.lit { background: var(--border); color: var(--text); }
+
+  .age-sel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Raleway', sans-serif;
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .prog-outer {
+    width: 80px; height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .prog-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--complete), #86efac);
+    border-radius: 3px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* ─── MAIN LAYOUT ────────────────────── */
+  #main-wrap {
+    display: flex;
+    overflow-x: auto;
+    padding: 24px 20px 80px;
+    gap: 0;
+    position: relative;
+    min-height: 600px;
+  }
+
+  #connector-svg {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+  }
+
+  /* ─── CATEGORY COLUMN ────────────────── */
+  .cat-col {
+    flex: 0 0 auto;
+    width: 210px;
+    margin-right: 28px;
+    position: relative;
+    z-index: 5;
+  }
+
+  .cat-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 8px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  .cat-head:hover { background: var(--panel); }
+  .cat-icon { font-size: 1rem; }
+  .cat-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    flex: 1;
+  }
+  .cat-chev { font-size: 0.6rem; opacity: 0.5; transition: transform 0.2s; }
+  .cat-col.collapsed .cat-chev { transform: rotate(-90deg); }
+  .cat-col.collapsed .cat-body { display: none; }
+
+  .cat-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 4px;
+    border-left: 2px solid var(--colborder, #1a2840);
+    padding-top: 2px;
+    padding-bottom: 4px;
+  }
+
+  .bucket-lbl {
+    font-size: 0.59rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 3px 0 1px 10px;
+    margin-top: 4px;
+  }
+
+  /* ─── NODE ──────────────────────────── */
+  .node {
+    position: relative;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+
+  .node-card {
+    background: var(--locked-bg);
+    border: 1.5px solid var(--locked-border);
+    border-radius: 8px;
+    padding: 8px 10px 7px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transition: all 0.22s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .node-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, var(--nc-glow,transparent), transparent 65%);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+  }
+
+  .node:hover .node-card {
+    transform: translateX(3px);
+    border-color: var(--nc, var(--locked-border));
+    box-shadow: 0 0 14px var(--nc-glow, transparent);
+  }
+  .node:hover .node-card::after { opacity: 1; }
+
+  .node-card.live {
+    border-color: var(--nc, #555);
+    box-shadow: 0 0 8px var(--nc-glow, transparent);
+    background: color-mix(in srgb, var(--locked-bg) 85%, var(--nc, #333) 15%);
+  }
+  .node-card.live::after { opacity: 0.5; }
+
+  .node-card.done {
+    border-color: var(--complete) !important;
+    background: color-mix(in srgb, var(--locked-bg) 72%, #4ade80 28%) !important;
+    box-shadow: 0 0 16px var(--complete-glow), inset 0 1px 0 rgba(74,222,128,0.12) !important;
+  }
+  .node-card.done::after {
+    background: radial-gradient(ellipse at 50% 0%, var(--complete-glow), transparent 65%);
+    opacity: 1;
+  }
+
+  .node.faded { opacity: 0.12; pointer-events: none; }
+
+  .ni { font-size: 1.25rem; flex-shrink: 0; line-height: 1; transition: filter 0.2s; }
+  .node-card:not(.live):not(.done) .ni { filter: grayscale(0.65) brightness(0.65); }
+
+  .ninfo { flex: 1; min-width: 0; }
+  .nname {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em;
+    line-height: 1.2; color: var(--text-dim); transition: color 0.2s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .nage {
+    font-size: 0.59rem; font-weight: 600; letter-spacing: 0.05em;
+    color: var(--text-dim); margin-top: 2px; opacity: 0.7;
+  }
+  .node-card.live .nname { color: var(--text); }
+  .node-card.live .nage  { color: var(--nc, var(--text-dim)); opacity: 0.85; }
+  .node-card.done .nname { color: #d1fae5; }
+  .node-card.done .nage  { color: var(--complete); opacity: 0.9; }
+
+  .chk {
+    position: absolute; top: 4px; right: 5px;
+    font-size: 0.68rem; color: var(--complete);
+    opacity: 0; transform: scale(0.4);
+    transition: all 0.28s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .node-card.done .chk { opacity: 1; transform: scale(1); }
+
+  .grp-badge {
+    position: absolute; bottom: 3px; right: 5px;
+    font-size: 0.54rem; font-weight: 700; letter-spacing: 0.06em;
+    opacity: 0.6; color: var(--nc, var(--text-dim)); text-transform: uppercase;
+  }
+
+  /* ─── GROUP PANEL ───────────────────── */
+  .grp-panel {
+    display: none;
+    margin-left: 8px; margin-top: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    gap: 5px;
+    flex-direction: column;
+  }
+  .grp-panel.open { display: flex; }
+
+  .grp-title {
+    font-size: 0.59rem; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-dim);
+    padding-bottom: 5px; border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+
+  .child-node {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--locked-bg);
+    cursor: pointer; transition: all 0.18s;
+    position: relative; overflow: hidden;
+  }
+  .child-node:hover {
+    border-color: var(--nc, var(--border));
+    background: color-mix(in srgb, var(--locked-bg) 80%, var(--nc,#333) 20%);
+  }
+  .child-node.done {
+    border-color: var(--complete) !important;
+    background: color-mix(in srgb, var(--locked-bg) 80%, #4ade80 20%) !important;
+  }
+  .cico { font-size: 1rem; }
+  .cinfo { flex: 1; min-width: 0; }
+  .cname { font-size: 0.67rem; font-weight: 600; color: var(--text); }
+  .cage  { font-size: 0.56rem; color: var(--text-dim); margin-top: 1px; }
+  .cchk  { font-size: 0.68rem; color: var(--complete); opacity: 0; transition: opacity 0.2s; }
+  .child-node.done .cchk { opacity: 1; }
+
+  /* ─── BURST ANIMATION ───────────────── */
+  @keyframes burst {
+    0%   { transform:scale(0.8); opacity:1; }
+    60%  { transform:scale(1.3); opacity:0.7; }
+    100% { transform:scale(1.7); opacity:0; }
+  }
+  .burst {
+    position:absolute; inset:-4px;
+    border-radius:10px;
+    border:2px solid var(--complete);
+    pointer-events:none;
+    animation: burst 0.5s ease-out forwards;
+    z-index:20;
+  }
+
+  /* ─── TOOLTIP ───────────────────────── */
+  .tooltip {
+    position:fixed;
+    background:#0b1326;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:12px 15px;
+    min-width:210px; max-width:270px;
+    z-index:9999;
+    pointer-events:none;
+    opacity:0; transition:opacity 0.12s;
+    font-size:0.8rem;
+    box-shadow:0 10px 40px rgba(0,0,0,0.88);
+  }
+  .tooltip.show { opacity:1; }
+  .tt-title { font-family:'Cinzel',serif; font-size:0.85rem; font-weight:600; margin-bottom:4px; }
+  .tt-age   { font-size:0.68rem; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; margin-bottom:5px; }
+  .tt-desc  { color:var(--text-dim); line-height:1.55; font-size:0.74rem; }
+  .tt-pre   { margin-top:7px; font-size:0.69rem; color:var(--text-dim); }
+  .tt-pre span { color:var(--gold); }
+  .tt-hint  { margin-top:6px; font-size:0.65rem; color:var(--text-dim); opacity:0.55; font-style:italic; }
+
+  /* SVG line classes handled inline */
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚗ Childhood Milestone Tech Tree</h1>
+  <p>Click a milestone to mark it complete · Lines show prerequisite chains · Green = completed path</p>
+</header>
+
+<div class="top-bar">
+  <div class="legend-item" data-cat="physical"  onclick="toggleCat('physical')">
+    <div class="legend-dot" style="background:var(--physical);color:var(--physical)"></div>
+    <span style="color:var(--physical)">Physical</span>
+  </div>
+  <div class="legend-item" data-cat="language"  onclick="toggleCat('language')">
+    <div class="legend-dot" style="background:var(--language);color:var(--language)"></div>
+    <span style="color:var(--language)">Language</span>
+  </div>
+  <div class="legend-item" data-cat="cognitive" onclick="toggleCat('cognitive')">
+    <div class="legend-dot" style="background:var(--cognitive);color:var(--cognitive)"></div>
+    <span style="color:var(--cognitive)">Cognitive</span>
+  </div>
+  <div class="legend-item" data-cat="social"    onclick="toggleCat('social')">
+    <div class="legend-dot" style="background:var(--social);color:var(--social)"></div>
+    <span style="color:var(--social)">Social</span>
+  </div>
+  <div class="legend-item" data-cat="academic"  onclick="toggleCat('academic')">
+    <div class="legend-dot" style="background:var(--academic);color:var(--academic)"></div>
+    <span style="color:var(--academic)">Academic</span>
+  </div>
+
+  <div class="sep"></div>
+  <button class="btn" onclick="expandAll()">Expand Groups</button>
+  <button class="btn" onclick="collapseAll()">Collapse Groups</button>
+  <button class="btn lit" id="lineBtn" onclick="toggleLines()">Lines: On</button>
+
+  <div class="sep"></div>
+  <select class="age-sel" id="ageSel" onchange="filterAge()">
+    <option value="all">All Ages</option>
+    <option value="0-12">0–1 yr</option>
+    <option value="12-24">1–2 yr</option>
+    <option value="24-48">2–4 yr</option>
+    <option value="48-72">4–6 yr</option>
+    <option value="72-108">6–9 yr</option>
+    <option value="108-180">9–12 yr</option>
+  </select>
+
+  <div class="sep"></div>
+  <div class="progress-wrap">
+    <span id="pct">0%</span>
+    <div class="prog-outer"><div class="prog-inner" id="pbar"></div></div>
+    <span id="pcnt" style="opacity:0.5">0/0</span>
+    <button class="btn" onclick="clearAll()" style="padding:3px 8px;font-size:0.65rem">Reset</button>
+  </div>
+</div>
+
+<div id="main-wrap">
+  <svg id="connector-svg"></svg>
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const CATS = {
+  physical:  { label:'Physical Motor',     icon:'🏃', color:'var(--physical)',  glow:'var(--physical-glow)',  hex:'#f46d0a' },
+  language:  { label:'Language',           icon:'🗣️',  color:'var(--language)',  glow:'var(--language-glow)',  hex:'#d4a017' },
+  cognitive: { label:'Cognitive',          icon:'🧠', color:'var(--cognitive)', glow:'var(--cognitive-glow)', hex:'#1a90d4' },
+  social:    { label:'Social & Emotional', icon:'👥', color:'var(--social)',    glow:'var(--social-glow)',    hex:'#9b3fbf' },
+  academic:  { label:'Academic',           icon:'📚', color:'var(--academic)',  glow:'var(--academic-glow)',  hex:'#27a84e' },
+};
+const CAT_ORDER = ['physical','language','cognitive','social','academic'];
+
+const NODES = {
+  // PHYSICAL
+  headControl: { cat:'physical', name:'Head Control',         icon:'🗿', age:[1,4],    label:'1–4 mo',   desc:'Holds head steady when upright. Foundation for all movement.', prereqs:[] },
+  rolling:     { cat:'physical', name:'Rolling Over',         icon:'🔄', age:[3,6],    label:'3–6 mo',   desc:'Rolls tummy-to-back then back-to-tummy.',                        prereqs:['headControl'] },
+  sitting:     { cat:'physical', name:'Sitting Unsupported',  icon:'🧘', age:[6,9],    label:'6–9 mo',   desc:'Sits without support for extended periods.',                      prereqs:['headControl','rolling'] },
+  crawling:    { cat:'physical', name:'Crawling',             icon:'🐢', age:[7,10],   label:'7–10 mo',  desc:'Moves on hands and knees; cross-lateral coordination.',           prereqs:['rolling','sitting'] },
+  pulling_up:  { cat:'physical', name:'Pulling to Stand',     icon:'🏗️', age:[9,12],   label:'9–12 mo',  desc:'Pulls self upright using furniture.',                             prereqs:['crawling'] },
+  cruising:    { cat:'physical', name:'Cruising',             icon:'🚶', age:[10,13],  label:'10–13 mo', desc:'Side-steps while holding furniture.',                             prereqs:['pulling_up'] },
+  walking:     { cat:'physical', name:'Walking',              icon:'👣', age:[12,18],  label:'12–18 mo', desc:'Independent walking — first steps!',                              prereqs:['cruising','crawling'] },
+  running:     { cat:'physical', name:'Running',              icon:'🏃', age:[18,24],  label:'18–24 mo', desc:'Runs with limited control.',                                      prereqs:['walking'] },
+  jumping:     { cat:'physical', name:'Jumping',              icon:'⬆️', age:[24,36],  label:'2–3 yr',   desc:'Jumps with both feet, lands with bent knees.',                    prereqs:['running'] },
+  climbing:    { cat:'physical', name:'Climbing',             icon:'🧗', age:[18,36],  label:'18–36 mo', desc:'Climbs playground equipment; stairs alternating feet.',           prereqs:['pulling_up','crawling'] },
+  tricycle:    { cat:'physical', name:'Tricycle/Balance Bike',icon:'🛺', age:[24,48],  label:'2–4 yr',   desc:'Pedaling or balancing; trunk stability.',                         prereqs:['running'] },
+  skipping:    { cat:'physical', name:'Skipping',             icon:'🕺', age:[48,72],  label:'4–6 yr',   desc:'Alternating hop-step; requires bilateral coordination.',          prereqs:['jumping','walking'] },
+  bicycle:     { cat:'physical', name:'Bicycle Riding',       icon:'🚲', age:[48,84],  label:'4–7 yr',   desc:'Balance and pedaling on two wheels.',                            prereqs:['tricycle','skipping'] },
+  finemotor: {
+    cat:'physical', name:'Fine Motor Skills', icon:'✋', age:[5,72], label:'5 mo–6 yr',
+    desc:'Group of precise hand and finger skills.', prereqs:['sitting'], isGroup:true,
+    children: [
+      { id:'palmar',    name:'Palmar Grasp',       icon:'✊', age:[5,7],   label:'5–7 mo',  desc:'Whole-hand raking grasp.', prereqs:['headControl'] },
+      { id:'pincer',    name:'Pincer Grasp',        icon:'🤏', age:[8,12],  label:'8–12 mo', desc:'Thumb + index finger; small objects.', prereqs:['palmar'] },
+      { id:'stacking',  name:'Block Stacking',      icon:'🧱', age:[12,24], label:'1–2 yr',  desc:'Stacks 2–6 blocks; wrist rotation.', prereqs:['pincer'] },
+      { id:'scribble',  name:'Scribbling',          icon:'✏️', age:[12,24], label:'12–24 mo',desc:'Random marks on paper.', prereqs:['pincer'] },
+      { id:'scissors',  name:'Scissors Use',        icon:'✂️', age:[36,60], label:'3–5 yr',  desc:'Cuts straight then curved lines.', prereqs:['stacking','scribble'] },
+      { id:'buttoning', name:'Buttoning / Zipping', icon:'🧥', age:[36,60], label:'3–5 yr',  desc:'Self-dressing; bilateral hand coordination.', prereqs:['pincer'] },
+      { id:'pencilgrip',name:'Mature Pencil Grip',  icon:'🖊️', age:[48,72], label:'4–6 yr',  desc:'Tripod grip; prerequisite for handwriting.', prereqs:['scribble','scissors'] },
+    ]
+  },
+  // LANGUAGE
+  cooing:      { cat:'language', name:'Cooing & Gurgling',   icon:'🐣', age:[1,4],   label:'1–4 mo',   desc:'Vowel-like sounds; first vocal play.',                   prereqs:[] },
+  babbling:    { cat:'language', name:'Babbling',            icon:'💬', age:[6,10],  label:'6–10 mo',  desc:'Consonant-vowel strings without meaning.',               prereqs:['cooing'] },
+  first_words: { cat:'language', name:'First Words',         icon:'🗣️', age:[10,14], label:'10–14 mo', desc:'~10 true words with consistent meaning.',                prereqs:['babbling','joint_attn'] },
+  vocab50:     { cat:'language', name:'50-Word Vocab',       icon:'📚', age:[18,24], label:'18–24 mo', desc:'Vocabulary explosion; unlocks two-word combos.',         prereqs:['first_words'] },
+  two_words:   { cat:'language', name:'Two-Word Phrases',    icon:'🔗', age:[18,24], label:'18–24 mo', desc:'"More milk," "Doggy big" — early syntax.',               prereqs:['vocab50'] },
+  sentences:   { cat:'language', name:'Simple Sentences',    icon:'📝', age:[24,42], label:'2–3.5 yr', desc:'3–5 word subject-verb-object sentences.',               prereqs:['two_words'] },
+  phonemes: {
+    cat:'language', name:'Phoneme Mastery', icon:'🔤', age:[24,84], label:'2–7 yr',
+    desc:'Speech sounds acquired sequentially.', prereqs:['babbling'], isGroup:true,
+    children: [
+      { id:'ph_early', name:'Early Phonemes',    icon:'🅿️', age:[24,36], label:'2–3 yr', desc:'p, b, m, n, w, h — earliest sounds.' },
+      { id:'ph_mid',   name:'Mid Phonemes',       icon:'🅼',  age:[36,48], label:'3–4 yr', desc:'t, d, k, g, f, y, v — appear clearly.' },
+      { id:'ph_late',  name:'Late Phonemes',      icon:'🔡', age:[48,84], label:'4–7 yr', desc:'sh, ch, j, l, r, s, z, th — last to emerge.' },
+      { id:'blends',   name:'Consonant Blends',   icon:'🔀', age:[48,72], label:'4–6 yr', desc:'str-, bl-, cr- — multi-consonant clusters.' },
+    ]
+  },
+  phonological: { cat:'language', name:'Phonological Awareness',    icon:'🎵', age:[48,72],  label:'4–6 yr',   desc:'Hears and manipulates sound units — rhyme, syllables.',    prereqs:['phonemes','sentences'] },
+  complex_gram: { cat:'language', name:'Complex Grammar',           icon:'📖', age:[42,72],  label:'3.5–6 yr', desc:'Passives, embedded clauses, irregular verbs.',             prereqs:['sentences'] },
+  pragmatics:   { cat:'language', name:'Conversational Pragmatics', icon:'🤗', age:[48,84],  label:'4–7 yr',   desc:'Turn-taking, topic maintenance, register adjustment.',      prereqs:['complex_gram','perspective'] },
+  // COGNITIVE
+  object_perm:  { cat:'cognitive', name:'Object Permanence',   icon:'📦', age:[8,12],   label:'8–12 mo',  desc:'Objects exist when hidden. Piaget Stage 4.',             prereqs:[] },
+  symbolic:     { cat:'cognitive', name:'Symbolic Play',       icon:'🎭', age:[18,30],  label:'18–30 mo', desc:'Uses objects to represent others; pretend play.',        prereqs:['object_perm'] },
+  sorting:      { cat:'cognitive', name:'Sorting & Classifying',icon:'🗂️',age:[24,48],  label:'2–4 yr',   desc:'Groups by color, shape, size; categorical thinking.',    prereqs:['object_perm'] },
+  counting:     { cat:'cognitive', name:'Rote Counting',       icon:'🔢', age:[24,48],  label:'2–4 yr',   desc:'Counts to 10+ by memorized sequence.',                  prereqs:['symbolic'] },
+  number_sense: { cat:'cognitive', name:'Number Sense',        icon:'🧮', age:[36,60],  label:'3–5 yr',   desc:'One-to-one correspondence; understands quantity.',       prereqs:['counting','sorting'] },
+  conservation: { cat:'cognitive', name:'Conservation',        icon:'⚖️', age:[60,84],  label:'5–7 yr',   desc:'Quantity unchanged by appearance. Piaget concrete ops.', prereqs:['number_sense'] },
+  memory_strat: { cat:'cognitive', name:'Memory Strategies',   icon:'🧠', age:[72,108], label:'6–9 yr',   desc:'Rehearsal, chunking; deliberate memory techniques.',     prereqs:['conservation'] },
+  logic_serial: { cat:'cognitive', name:'Logical Seriation',   icon:'📊', age:[72,96],  label:'6–8 yr',   desc:'Orders objects by multiple attributes simultaneously.',  prereqs:['sorting','conservation'] },
+  abstract:     { cat:'cognitive', name:'Abstract Reasoning',  icon:'💡', age:[132,168],label:'11–14 yr', desc:'Formal operations; hypothetical thinking, algebra logic.',prereqs:['logic_serial','memory_strat'] },
+  // SOCIAL
+  social_smile: { cat:'social', name:'Social Smile',         icon:'😊', age:[1,3],    label:'1–3 mo',   desc:'Smiles at familiar faces; earliest social bond.',       prereqs:[] },
+  gaze_follow:  { cat:'social', name:'Gaze Following',       icon:'👁️', age:[3,6],    label:'3–6 mo',   desc:'Tracks caregiver\'s gaze; joint attention precursor.',   prereqs:['social_smile'] },
+  stranger_anx: { cat:'social', name:'Stranger Anxiety',     icon:'😟', age:[8,12],   label:'8–12 mo',  desc:'Signals secure attachment to primary caregivers.',      prereqs:['gaze_follow'] },
+  joint_attn:   { cat:'social', name:'Joint Attention',      icon:'👆', age:[9,14],   label:'9–14 mo',  desc:'Points or looks to share interest with others.',        prereqs:['gaze_follow'] },
+  parallel_play:{ cat:'social', name:'Parallel Play',        icon:'🧸', age:[18,36],  label:'18–36 mo', desc:'Plays alongside peers without direct interaction.',      prereqs:['joint_attn'] },
+  coop_play:    { cat:'social', name:'Cooperative Play',     icon:'🤝', age:[36,60],  label:'3–5 yr',   desc:'Shared goals; takes turns, negotiates roles.',          prereqs:['parallel_play'] },
+  empathy:      { cat:'social', name:'Empathy',              icon:'💛', age:[24,60],  label:'2–5 yr',   desc:'Recognizes and responds to others\' emotions.',         prereqs:['joint_attn','social_smile'] },
+  self_reg:     { cat:'social', name:'Self-Regulation',      icon:'🌊', age:[36,84],  label:'3–7 yr',   desc:'Manages impulses and emotions without adult prompting.',prereqs:['empathy','coop_play'] },
+  friendship:   { cat:'social', name:'Stable Friendships',   icon:'👫', age:[60,96],  label:'5–8 yr',   desc:'Reciprocal, loyal peer relationships.',                 prereqs:['coop_play','self_reg'] },
+  perspective:  { cat:'social', name:'Perspective Taking',   icon:'🔭', age:[72,108], label:'6–9 yr',   desc:'Others can have different thoughts/knowledge.',         prereqs:['friendship','empathy'] },
+  // ACADEMIC
+  letter_recog: { cat:'academic', name:'Letter Recognition', icon:'🔠', age:[48,72],  label:'4–6 yr',  desc:'Names all 26 letters, upper and lower case.',              prereqs:['phonological','scribble'] },
+  phonics:      { cat:'academic', name:'Phonics (Decoding)', icon:'🔓', age:[60,84],  label:'5–7 yr',  desc:'Maps phonemes to graphemes; sounds out CVC words.',        prereqs:['letter_recog','phonological'] },
+  sight_words:  { cat:'academic', name:'Sight Words',        icon:'👀', age:[60,84],  label:'5–7 yr',  desc:'Memorizes high-frequency irregular words.',                prereqs:['letter_recog'] },
+  fluent_read:  { cat:'academic', name:'Fluent Reading',     icon:'📰', age:[72,96],  label:'6–8 yr',  desc:'Reads grade-level text smoothly with comprehension.',      prereqs:['phonics','sight_words'] },
+  handwriting:  { cat:'academic', name:'Handwriting',        icon:'✍️', age:[60,84],  label:'5–7 yr',  desc:'Legible letter formation; consistent sizing and spacing.', prereqs:['pencilgrip','letter_recog'] },
+  basic_math:   { cat:'academic', name:'Basic Arithmetic',   icon:'➕', age:[60,84],  label:'5–7 yr',  desc:'Single-digit addition and subtraction within 20.',         prereqs:['number_sense','counting'] },
+  place_value:  { cat:'academic', name:'Place Value',        icon:'🔟', age:[72,96],  label:'6–8 yr',  desc:'Understands ones, tens, hundreds columns.',                prereqs:['basic_math','conservation'] },
+  narrative_w:  { cat:'academic', name:'Narrative Writing',  icon:'📜', age:[84,120], label:'7–10 yr', desc:'Multi-sentence stories with beginning/middle/end.',        prereqs:['fluent_read','handwriting','complex_gram'] },
+  multiply:     { cat:'academic', name:'Multiplication',     icon:'✖️', age:[96,120], label:'8–10 yr', desc:'Multiplication tables; repeated addition concept.',        prereqs:['place_value','basic_math'] },
+};
+
+// Child index
+const CHILD_IDX = {};
+for (const [id, n] of Object.entries(NODES)) {
+  if (n.isGroup) for (const c of n.children) CHILD_IDX[c.id] = { ...c, parentId: id };
+}
+function lookupAny(id) { return NODES[id] || CHILD_IDX[id] || null; }
+
+// ═══════════════════════════════════════════
+// STATE  (persisted in localStorage)
+// ═══════════════════════════════════════════
+let done       = new Set(JSON.parse(localStorage.getItem('ctt2_done') || '[]'));
+let openGrps   = new Set();
+let hiddenCats = new Set();
+let ageRange   = null;
+let linesOn    = true;
+
+function persist() { localStorage.setItem('ctt2_done', JSON.stringify([...done])); }
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function render() {
+  const wrap = document.getElementById('main-wrap');
+  [...wrap.children].forEach(c => { if (c.id !== 'connector-svg') c.remove(); });
+
+  for (const cat of CAT_ORDER) {
+    if (hiddenCats.has(cat)) continue;
+    const cd = CATS[cat];
+    const col = document.createElement('div');
+    col.className = 'cat-col';
+    col.id = 'col-' + cat;
+
+    const head = document.createElement('div');
+    head.className = 'cat-head';
+    head.style.color = cd.color;
+    head.innerHTML = `<span class="cat-icon">${cd.icon}</span><span class="cat-label">${cd.label}</span><span class="cat-chev">▼</span>`;
+    head.onclick = () => { col.classList.toggle('collapsed'); requestAnimationFrame(drawLines); };
+    col.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'cat-body';
+    body.style.setProperty('--colborder', cd.hex + '44');
+
+    const buckets = [
+      {lbl:'0–1 yr',  min:0,   max:12},
+      {lbl:'1–2 yr',  min:12,  max:24},
+      {lbl:'2–4 yr',  min:24,  max:48},
+      {lbl:'4–6 yr',  min:48,  max:72},
+      {lbl:'6–9 yr',  min:72,  max:108},
+      {lbl:'9–12 yr', min:108, max:180},
+    ];
+
+    const catNodes = Object.entries(NODES)
+      .filter(([,n]) => n.cat === cat)
+      .sort((a,b) => a[1].age[0] - b[1].age[0]);
+
+    let lastLbl = '';
+    for (const [nid, nd] of catNodes) {
+      const b = buckets.find(b => nd.age[0] >= b.min && nd.age[0] < b.max);
+      if (b && b.lbl !== lastLbl) {
+        const bl = document.createElement('div');
+        bl.className = 'bucket-lbl';
+        bl.style.color = cd.hex;
+        bl.textContent = b.lbl;
+        body.appendChild(bl);
+        lastLbl = b.lbl;
+      }
+      body.appendChild(makeNode(nid, nd, cd));
+    }
+
+    col.appendChild(body);
+    wrap.appendChild(col);
+  }
+
+  updateProgress();
+  applyAgeFilter();
+  requestAnimationFrame(() => requestAnimationFrame(drawLines));
+}
+
+function makeNode(nid, nd, cd) {
+  const wrap = document.createElement('div');
+  wrap.className = 'node' + (nd.isGroup ? ' is-grp' : '');
+  wrap.dataset.nid = nid;
+
+  const isDone = done.has(nid);
+  const card = document.createElement('div');
+  card.className = 'node-card live' + (isDone ? ' done' : '');
+  card.style.setProperty('--nc',      cd.color);
+  card.style.setProperty('--nc-glow', cd.glow);
+  card.innerHTML = `
+    <span class="ni">${nd.icon}</span>
+    <div class="ninfo">
+      <div class="nname">${nd.name}</div>
+      <div class="nage">${nd.label}</div>
+    </div>
+    <span class="chk">✔</span>
+    ${nd.isGroup ? `<span class="grp-badge">${openGrps.has(nid)?'▲':'▼'} ${nd.children.length}</span>` : ''}
+  `;
+
+  card.addEventListener('mouseenter', e => showTip(e, nd, cd));
+  card.addEventListener('mouseleave', hideTip);
+  card.addEventListener('click', () => {
+    if (nd.isGroup) toggleGrp(nid);
+    else            toggleDone(nid, card);
+  });
+
+  wrap.appendChild(card);
+
+  if (nd.isGroup) {
+    const panel = document.createElement('div');
+    panel.className = 'grp-panel' + (openGrps.has(nid) ? ' open' : '');
+    panel.id = 'gp-' + nid;
+    panel.style.setProperty('--nc', cd.color);
+    panel.innerHTML = `<div class="grp-title">${nd.name} — sub-skills</div>`;
+
+    for (const ch of nd.children) {
+      const cel = document.createElement('div');
+      cel.className = 'child-node' + (done.has(ch.id) ? ' done' : '');
+      cel.dataset.nid = ch.id;
+      cel.style.setProperty('--nc', cd.color);
+      cel.innerHTML = `
+        <span class="cico">${ch.icon}</span>
+        <div class="cinfo">
+          <div class="cname">${ch.name}</div>
+          <div class="cage">${ch.label}</div>
+        </div>
+        <span class="cchk">✔</span>
+      `;
+      cel.addEventListener('mouseenter', e => showTip(e, ch, cd));
+      cel.addEventListener('mouseleave', hideTip);
+      cel.addEventListener('click', () => toggleChild(ch.id, cel, nid, nd, card));
+      panel.appendChild(cel);
+    }
+    wrap.appendChild(panel);
+  }
+
+  return wrap;
+}
+
+function toggleGrp(nid) {
+  openGrps.has(nid) ? openGrps.delete(nid) : openGrps.add(nid);
+  render();
+}
+
+function toggleDone(nid, cardEl) {
+  const was = done.has(nid);
+  was ? done.delete(nid) : done.add(nid);
+  persist();
+  cardEl.classList.toggle('done', !was);
+  if (!was) spawnBurst(cardEl);
+  updateProgress();
+  requestAnimationFrame(() => requestAnimationFrame(drawLines));
+}
+
+function toggleChild(cid, cel, parentId, parentData, parentCard) {
+  const was = done.has(cid);
+  was ? done.delete(cid) : done.add(cid);
+  persist();
+  cel.classList.toggle('done', !was);
+  if (!was) spawnBurst(cel);
+
+  // Auto-mark parent group if all children done
+  const allKidsDone = parentData.children.every(c => done.has(c.id));
+  if (allKidsDone) done.add(parentId); else done.delete(parentId);
+  if (parentCard) parentCard.classList.toggle('done', allKidsDone);
+  persist();
+
+  updateProgress();
+  requestAnimationFrame(() => requestAnimationFrame(drawLines));
+}
+
+function spawnBurst(el) {
+  const b = document.createElement('div');
+  b.className = 'burst';
+  el.appendChild(b);
+  b.addEventListener('animationend', () => b.remove());
+}
+
+// ═══════════════════════════════════════════
+// PROGRESS BAR
+// ═══════════════════════════════════════════
+function updateProgress() {
+  const total = Object.keys(NODES).length;
+  const n = Object.keys(NODES).filter(id => done.has(id)).length;
+  const p = total ? Math.round(n/total*100) : 0;
+  document.getElementById('pbar').style.width = p + '%';
+  document.getElementById('pct').textContent  = p + '%';
+  document.getElementById('pcnt').textContent = n + '/' + total;
+}
+
+// ═══════════════════════════════════════════
+// SVG CONNECTOR LINES
+// ═══════════════════════════════════════════
+function getRect(nid) {
+  const el = document.querySelector(`[data-nid="${nid}"] .node-card`) ||
+             document.querySelector(`[data-nid="${nid}"]`);
+  if (!el) return null;
+  const wrap = document.getElementById('main-wrap');
+  const wr   = wrap.getBoundingClientRect();
+  const er   = el.getBoundingClientRect();
+  const sl   = wrap.scrollLeft;
+  const st   = wrap.scrollTop;
+  return {
+    left:   er.left   - wr.left + sl,
+    right:  er.right  - wr.left + sl,
+    top:    er.top    - wr.top  + st,
+    bottom: er.bottom - wr.top  + st,
+    cy:     er.top    - wr.top  + st + er.height / 2,
+    cx:     er.left   - wr.left + sl + er.width  / 2,
+    w:      er.width,
+    h:      er.height,
+  };
+}
+
+function drawLines() {
+  const svg  = document.getElementById('connector-svg');
+  const wrap = document.getElementById('main-wrap');
+  svg.setAttribute('width',  wrap.scrollWidth);
+  svg.setAttribute('height', wrap.scrollHeight);
+  svg.innerHTML = '';
+
+  if (!linesOn) return;
+
+  // Defs: arrowhead markers
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const mkArr = (id, color) => `
+    <marker id="${id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0.5 L0,6.5 L7,3.5 z" fill="${color}" />
+    </marker>`;
+  defs.innerHTML =
+    mkArr('arr-dim',  'rgba(50,70,110,0.5)') +
+    mkArr('arr-live', 'rgba(90,130,210,0.7)') +
+    mkArr('arr-done', 'rgba(74,222,128,0.85)');
+  svg.appendChild(defs);
+
+  for (const [nid, nd] of Object.entries(NODES)) {
+    if (!nd.prereqs || !nd.prereqs.length) continue;
+    const to = getRect(nid);
+    if (!to) continue;
+
+    for (const pid of nd.prereqs) {
+      const from = getRect(pid);
+      if (!from) continue;
+
+      const bothDone  = done.has(pid) && done.has(nid);
+      const srcDone   = done.has(pid);
+
+      let stroke, opacity, marker, sw;
+      if (bothDone) {
+        stroke = '#4ade80'; opacity = 0.8; marker = 'arr-done'; sw = 2;
+      } else if (srcDone) {
+        stroke = '#6b9fd4'; opacity = 0.55; marker = 'arr-live'; sw = 1.5;
+      } else {
+        stroke = '#2a3f68'; opacity = 0.3; marker = 'arr-dim';  sw = 1.2;
+      }
+
+      // Bezier: right-center of source → left-center of dest
+      const x1 = from.right;
+      const y1 = from.cy;
+      const x2 = to.left;
+      const y2 = to.cy;
+
+      // Horizontal control points — curve magnitude proportional to horizontal distance
+      const dx = Math.abs(x2 - x1);
+      const cp = Math.max(dx * 0.45, 40);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', `M${x1},${y1} C${x1+cp},${y1} ${x2-cp},${y2} ${x2},${y2}`);
+      path.setAttribute('fill',           'none');
+      path.setAttribute('stroke',         stroke);
+      path.setAttribute('stroke-width',   sw);
+      path.setAttribute('stroke-opacity', opacity);
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('marker-end',     `url(#${marker})`);
+      svg.appendChild(path);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════
+function toggleCat(cat) {
+  const item = document.querySelector(`[data-cat="${cat}"]`);
+  hiddenCats.has(cat) ? hiddenCats.delete(cat) : hiddenCats.add(cat);
+  item.classList.toggle('dimmed', hiddenCats.has(cat));
+  render();
+}
+
+function expandAll()  { for (const [id,n] of Object.entries(NODES)) if (n.isGroup) openGrps.add(id);  render(); }
+function collapseAll(){ openGrps.clear(); render(); }
+
+function toggleLines() {
+  linesOn = !linesOn;
+  const btn = document.getElementById('lineBtn');
+  btn.textContent = linesOn ? 'Lines: On' : 'Lines: Off';
+  btn.classList.toggle('lit', linesOn);
+  drawLines();
+}
+
+function filterAge() {
+  const v = document.getElementById('ageSel').value;
+  ageRange = v === 'all' ? null : v.split('-').map(Number);
+  applyAgeFilter();
+  requestAnimationFrame(() => requestAnimationFrame(drawLines));
+}
+
+function applyAgeFilter() {
+  document.querySelectorAll('.node').forEach(el => {
+    const n = NODES[el.dataset.nid];
+    if (!n || !ageRange) { el.classList.remove('faded'); return; }
+    const [lo,hi] = ageRange;
+    el.classList.toggle('faded', !(n.age[0] < hi && n.age[1] > lo));
+  });
+}
+
+function clearAll() {
+  done.clear();
+  persist();
+  render();
+}
+
+// ═══════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════
+function showTip(e, nd, cd) {
+  const tip = document.getElementById('tooltip');
+  const pnames = (nd.prereqs||[]).map(p => { const n = lookupAny(p); return n ? n.name : p; });
+  tip.innerHTML = `
+    <div class="tt-title" style="color:${cd.color}">${nd.icon} ${nd.name}</div>
+    <div class="tt-age"   style="color:${cd.color}">${nd.label}</div>
+    <div class="tt-desc">${nd.desc}</div>
+    ${pnames.length ? `<div class="tt-pre">Requires: <span>${pnames.join(', ')}</span></div>` : ''}
+    <div class="tt-hint">${nd.isGroup ? 'Click to expand sub-skills' : 'Click to mark complete'}</div>
+  `;
+  tip.classList.add('show');
+  positionTip(e);
+  document.addEventListener('mousemove', positionTip);
+}
+function hideTip() {
+  document.getElementById('tooltip').classList.remove('show');
+  document.removeEventListener('mousemove', positionTip);
+}
+function positionTip(e) {
+  const tip = document.getElementById('tooltip');
+  tip.style.left = Math.min(e.clientX + 16, window.innerWidth  - 285) + 'px';
+  tip.style.top  = Math.min(e.clientY - 10, window.innerHeight - 175) + 'px';
+}
+
+// Redraw on scroll/resize
+document.getElementById('main-wrap').addEventListener('scroll', drawLines);
+window.addEventListener('resize', () => { render(); });
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
